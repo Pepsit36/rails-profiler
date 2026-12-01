@@ -19,6 +19,10 @@ every commit of every tag interval is accounted for one way or the other.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Toolbar**: the toolbar injected into the pages of the application showed the pins without any style (native blue buttons, the remove button overflowing the chip); the pin rules are now part of its stylesheet, in both themes.
+
 ## [0.49.0] - 2026-12-01
 
 <!-- stamped -->

@@ -350,5 +350,52 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
       expect(names).not_to be_empty
       expect(names).to all(start_with("pf"))
     end
+
+    describe "pins" do
+      let(:root) { File.expand_path("../..", __dir__) }
+      let(:css) { described_class.toolbar_styles }
+      let(:scss_classes) do
+        File.read(File.join(root, "app/assets/stylesheets/profiler/_toolbar.scss"))
+            .scan(/\.(profiler-pin[\w-]*)/).flatten.uniq
+      end
+      let(:tsx_classes) do
+        files = Dir[File.join(root, "app/assets/typescript/profiler/**/*.tsx")].reject { |f| f.include?(".test.") }
+        files.flat_map { |f| File.read(f).scan(/(?<![\w-])(profiler-pin[\w-]*)/).flatten }.uniq
+      end
+
+      it "styles every .profiler-pin* class of the dashboard stylesheet" do
+        expect(scss_classes).to include("profiler-pinbar", "profiler-pin-remove", "profiler-pin-switch-knob")
+        missing = scss_classes.reject { |name| css.match?(/\.#{Regexp.escape(name)}(?![\w-])/) }
+
+        expect(missing).to eq([])
+      end
+
+      it "styles every .profiler-pin* class the toolbar components render, except the modifier without a rule" do
+        expect(tsx_classes).to include("profiler-pinbar", "profiler-pin-button", "profiler-pin-note")
+        missing = tsx_classes.reject { |name| css.match?(/\.#{Regexp.escape(name)}(?![\w-])/) }
+
+        # profiler-pin--env is a hook for tests and styling, with no rule in either stylesheet.
+        expect(missing).to eq(["profiler-pin--env"])
+      end
+
+      it "builds the pin rules from variables that the light and the dark theme both define" do
+        pin_css = css[css.index(".profiler-pinbar").to_i..]
+        used = pin_css.scan(/var\((--[\w-]+)\)/).flatten.uniq
+        dark = css[/\.profiler-root\s*\{(.*?)\}/m, 1]
+        light = css[/\.profiler-root\[data-theme="light"\]\s*\{(.*?)\}/m, 1]
+        colors = used - %w[--pf-mono --pf-tf]
+
+        expect(pin_css).to include(".profiler-pin-remove")
+        expect(colors).not_to be_empty
+        expect(colors.reject { |name| dark.include?("#{name}:") }).to eq([])
+        expect(colors.select { |name| name.match?(/text|muted|raised|amber|border/) && !light.include?("#{name}:") }).to eq([])
+      end
+
+      it "puts the pin styles in the injected page" do
+        html = described_class.new(["<html><body></body></html>"], token).inject.join
+
+        expect(html).to match(%r{<style[^>]*>.*#profiler-toolbar \.profiler-pinbar.*#profiler-toolbar \.profiler-pin-remove.*</style>}m)
+      end
+    end
   end
 end

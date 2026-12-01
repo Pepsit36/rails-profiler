@@ -623,6 +623,195 @@ module Profiler
           #profiler-toolbar .profiler-text--mono     { font-family: var(--pf-mono) !important; }
           #profiler-toolbar .profiler-text--uppercase { text-transform: uppercase; letter-spacing: .08em; }
           #profiler-toolbar .profiler-text--truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+          /* ── Pins ────────────────────────────────────────────────────────────
+             Mirrors the PINS section of app/assets/stylesheets/profiler/_toolbar.scss
+             with the --pf-* variables of this stylesheet; a spec keeps the two in step. */
+          #profiler-toolbar .profiler-pinbar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 10px;
+            margin-left: 4px;
+            border-left: 1px solid var(--pf-border-s);
+            border-right: 1px solid var(--pf-border);
+          }
+          #profiler-toolbar .profiler-pin {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 4px 2px 8px;
+            max-width: 280px;
+            box-sizing: border-box;
+            white-space: nowrap;
+            color: var(--pf-text);
+            background: var(--pf-raised);
+            border: 1px solid var(--pf-border);
+            border-radius: 9999px;
+          }
+          #profiler-toolbar .profiler-pin.is-absent { opacity: .55; }
+          #profiler-toolbar .profiler-pin.is-absent .profiler-pin-value { font-style: italic; color: var(--pf-muted); }
+          #profiler-toolbar .profiler-pin.is-overridden { border-color: var(--pf-amber-glow); }
+          #profiler-toolbar .profiler-pin.has-error { border-color: var(--pf-error); }
+          #profiler-toolbar .profiler-pin.is-stale { border-style: dashed; border-color: var(--pf-error); }
+          #profiler-toolbar .profiler-pin-label {
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--pf-muted);
+            font-size: 10px;
+          }
+          #profiler-toolbar .profiler-pin-value {
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+            font-family: inherit;
+            font-size: inherit;
+          }
+          #profiler-toolbar .profiler-pin-edit,
+          #profiler-toolbar .profiler-pin-switch,
+          #profiler-toolbar .profiler-pin-remove,
+          #profiler-toolbar .profiler-pin-reset,
+          #profiler-toolbar .profiler-pin-refresh,
+          #profiler-toolbar .profiler-pin-button {
+            appearance: none;
+            -webkit-appearance: none;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            color: inherit;
+            cursor: pointer;
+            font: inherit;
+            margin: 0;
+            padding: 0;
+          }
+          #profiler-toolbar .profiler-pin-edit:focus-visible,
+          #profiler-toolbar .profiler-pin-switch:focus-visible,
+          #profiler-toolbar .profiler-pin-remove:focus-visible,
+          #profiler-toolbar .profiler-pin-reset:focus-visible,
+          #profiler-toolbar .profiler-pin-refresh:focus-visible,
+          #profiler-toolbar .profiler-pin-button:focus-visible {
+            outline: 2px solid var(--pf-amber);
+            outline-offset: 1px;
+          }
+          #profiler-toolbar .profiler-pin-edit:disabled,
+          #profiler-toolbar .profiler-pin-switch:disabled,
+          #profiler-toolbar .profiler-pin-remove:disabled,
+          #profiler-toolbar .profiler-pin-reset:disabled,
+          #profiler-toolbar .profiler-pin-refresh:disabled,
+          #profiler-toolbar .profiler-pin-button:disabled { cursor: not-allowed; opacity: .5; }
+          #profiler-toolbar .profiler-pin-edit { border-bottom: 1px dashed var(--pf-border-s); }
+          #profiler-toolbar .profiler-pin-edit:hover { color: var(--pf-amber); }
+          #profiler-toolbar .profiler-pin-switch { display: inline-flex; align-items: center; gap: 4px; }
+          #profiler-toolbar .profiler-pin-switch-knob {
+            position: relative;
+            width: 22px;
+            height: 12px;
+            border-radius: 9999px;
+            background: var(--pf-border-s);
+            transition: background var(--pf-tf);
+          }
+          #profiler-toolbar .profiler-pin-switch-knob::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--pf-text);
+            transition: transform var(--pf-tf);
+          }
+          #profiler-toolbar .profiler-pin-switch.is-on .profiler-pin-switch-knob { background: var(--pf-success); }
+          #profiler-toolbar .profiler-pin-switch.is-on .profiler-pin-switch-knob::after { transform: translateX(10px); }
+          #profiler-toolbar .profiler-pin-input {
+            width: 120px;
+            box-sizing: border-box;
+            padding: 0 4px;
+            font: inherit;
+            color: var(--pf-text);
+            background: var(--pf-surface);
+            border: 1px solid var(--pf-amber);
+            border-radius: 3px;
+          }
+          #profiler-toolbar .profiler-pin-input:focus-visible { outline: 2px solid var(--pf-amber); outline-offset: 1px; }
+          #profiler-toolbar .profiler-pin-badge {
+            color: var(--pf-amber);
+            background: var(--pf-amber-bg);
+            border-radius: 3px;
+            padding: 0 4px;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+          }
+          #profiler-toolbar .profiler-pin-remove,
+          #profiler-toolbar .profiler-pin-reset,
+          #profiler-toolbar .profiler-pin-refresh {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-sizing: border-box;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            color: var(--pf-muted);
+            line-height: 1;
+          }
+          #profiler-toolbar .profiler-pin-remove:hover,
+          #profiler-toolbar .profiler-pin-reset:hover,
+          #profiler-toolbar .profiler-pin-refresh:hover { color: var(--pf-text); background: var(--pf-border); }
+          #profiler-toolbar .profiler-pin-error {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            z-index: 2;
+            margin-bottom: 6px;
+            padding: 2px 6px;
+            max-width: 280px;
+            white-space: normal;
+            font-size: 10px;
+            color: var(--pf-error);
+            background: var(--pf-surface);
+            border: 1px solid var(--pf-error);
+            border-radius: 3px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.4);
+          }
+          #profiler-toolbar .profiler-pin-row { align-items: center; }
+          #profiler-toolbar .profiler-pin-button {
+            display: inline-flex;
+            margin-left: auto;
+            padding: 2px;
+            color: var(--pf-muted);
+            border-radius: 3px;
+            flex-shrink: 0;
+          }
+          #profiler-toolbar .profiler-pin-button:hover,
+          #profiler-toolbar .profiler-pin-button.is-pinned { color: var(--pf-amber); }
+          #profiler-toolbar .profiler-pin-name { overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+          #profiler-toolbar .profiler-pin-envvalue {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-family: var(--pf-mono);
+            font-size: 10px;
+          }
+          #profiler-toolbar .profiler-pin-filter {
+            width: 100%;
+            box-sizing: border-box;
+            margin: 4px 0 6px;
+            padding: 3px 6px;
+            font: inherit;
+            color: var(--pf-text);
+            background: var(--pf-surface);
+            border: 1px solid var(--pf-border-s);
+            border-radius: 3px;
+          }
+          #profiler-toolbar .profiler-pin-filter:focus-visible { outline: 2px solid var(--pf-amber); outline-offset: 1px; }
+          #profiler-toolbar .profiler-pin-note { padding: 4px 0; font-size: 10px; color: var(--pf-muted); }
         CSS
       end
     end
