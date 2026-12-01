@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require_relative "env_key_policy"
+require_relative "redaction"
+
+module Profiler
+  # Whether the profiler may change an environment variable, asked by the env_vars controller and
+  # by the four MCP tools that write (set, delete, reset, reset_all) before they touch the
+  # overrides file or ENV. Reading is never restricted here.
+  #
+  # config.env_editor says whether anything may be written: :off and :read refuse every write.
+  # config.env_write_allowlist then narrows the names, with the syntax of config.env_allowlist.
+  # Profiler::EnvKeyPolicy comes last and stays as it was.
+  module EnvEditor
+    MODES = %i[off read write].freeze
+
+    module_function
+
+    # The mode as a Symbol, :write when the setting holds anything else (Configuration refuses it).
+    def mode
+      value = Profiler.configuration.env_editor
+      MODES.include?(value) ? value : :write
+    end
+
+    def write_mode?
+      mode == :write
+    end
+
+    # Whether the names are limited by config.env_write_allowlist.
+    def restricted?
+      !Profiler.configuration.env_write_allowlist.nil?
+    end
+
+    # Why a write to key is refused by the mode or the allow list, or nil. The same text serves
+    # the API and the MCP tools. EnvKeyPolicy is asked separately.
+    def refusal(key)
+      return mode_refusal unless write_mode?
+
+      list_refusal(key) unless name_listed?(key)
+    end
+
+    # Why every write is refused by the mode, or nil.
+    def mode_refusal
+      return nil if write_mode?
+
+      "the environment editor is #{mode} (config.env_editor = :#{mode}); set config.env_editor = :write " \
+        "to change environment variables"
+    end
+
+    def list_refusal(key)
+      "#{key} is not in config.env_write_allowlist, so the profiler does not change it"
+    end
+
+    # The allow list and the mode only, not EnvKeyPolicy.
+    def writable?(key)
+      refusal(key).nil?
+    end
+
+    # Whether the editor would accept a write to key: mode, allow list, then EnvKeyPolicy.
+    def accepts?(key)
+      writable?(key) && Profiler::EnvKeyPolicy.allowed?(key)
+    end
+
+    # Whether the name passes config.env_write_allowlist (true when there is none).
+    def name_listed?(key)
+      allowlist = Profiler.configuration.env_write_allowlist
+      return true if allowlist.nil?
+
+      Profiler::Redaction.allowlist_matcher(allowlist).call(key.to_s)
+    end
+
+    # The keys, among keys, a write would be accepted for.
+    def writable_keys(keys)
+      write_mode? ? keys.select { |key| accepts?(key) } : []
+    end
+  end
+end

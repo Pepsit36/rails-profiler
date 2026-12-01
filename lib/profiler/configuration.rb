@@ -41,7 +41,7 @@ module Profiler
     # URL schemes the source links can use. Anything else is never turned into a link.
     EDITOR_URL_SCHEMES = %w[vscode idea cursor].freeze
 
-    attr_reader :alert_webhook_url
+    attr_reader :alert_webhook_url, :env_editor
 
     attr_accessor :storage_options, :collectors,
                   :slow_query_threshold, :max_queries_warning, :sql_backtrace,
@@ -61,7 +61,7 @@ module Profiler
                   :test_runner_max_output_bytes, :test_runner_max_active_runs,
                   :track_mailers, :capture_mail_body, :sanitize_mailer_recipients, :mailer_skip_actions,
                   :compress_bodies, :compress_body_threshold, :max_captured_body_bytes, :max_captured_log_bytes,
-                  :redact_sensitive_data, :filter_parameters, :env_allowlist,
+                  :redact_sensitive_data, :filter_parameters, :env_allowlist, :env_write_allowlist,
                   :name, :master_url, :self_url,
                   :cluster_heartbeat_interval, :cluster_offline_threshold,
                   :cluster_master, :cluster_secret, :cluster_require_secret,
@@ -169,6 +169,13 @@ module Profiler
       @redact_sensitive_data = true
       @filter_parameters = DEFAULT_FILTER_PARAMETERS.dup
       @env_allowlist = DEFAULT_ENV_ALLOWLIST.dup
+      # What the Env editor may do (Profiler::EnvEditor): :write, :read (the values are shown, no
+      # write is accepted) or :off (no write is accepted and the interface hides the editor).
+      # Read at each request.
+      @env_editor = :write
+      # nil lets the editor write any variable EnvKeyPolicy accepts. Otherwise the names and
+      # Regexps it may write and reset, with the syntax of env_allowlist.
+      @env_write_allowlist = nil
       @tmp_path = nil
       # The profiler's directories 0700 and files 0600 (Profiler::Storage::PrivateFiles). false
       # leaves the modes to the umask, for a web process and workers running under two users.
@@ -231,6 +238,18 @@ module Profiler
     # silently called without them.
     def alert_webhook_url=(value)
       @alert_webhook_url = Alerts::Webhook.validate!(value)
+    end
+
+    # :off, :read or :write. A String is accepted for a value read from the environment.
+    def env_editor=(value)
+      require_relative "env_editor"
+      mode = value.respond_to?(:to_sym) ? value.to_sym : value
+      unless Profiler::EnvEditor::MODES.include?(mode)
+        raise ArgumentError, "config.env_editor must be one of " \
+                             "#{Profiler::EnvEditor::MODES.map(&:inspect).join(", ")}, got #{value.inspect}"
+      end
+
+      @env_editor = mode
     end
 
     def editor_url_scheme=(value)
