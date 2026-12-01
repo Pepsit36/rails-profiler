@@ -15,24 +15,15 @@ import { I18nPanel } from './panels/I18nPanel'
 import { JobsPanel } from './panels/JobsPanel'
 import { EnvPanel } from './panels/EnvPanel'
 import { MailerPanel } from './panels/MailerPanel'
+import { PinButton } from '../../pins/PinButton'
+import { PinBar } from '../../pins/PinBar'
+import { PinsProvider, usePinsContext } from '../../pins/PinsContext'
+import { statusClass, durationClass } from '../../pins/metrics'
 import { allocatedObjects, formatAllocations, ALLOCATIONS_HINT } from '../../dashboard/utils'
 
 interface Props {
   profile: Profile
   token: string
-}
-
-function statusClass(status: number): string {
-  if (status >= 200 && status < 300) return 'profiler-text--success'
-  if (status >= 300 && status < 400) return 'profiler-text--warning'
-  if (status >= 400) return 'profiler-text--error'
-  return ''
-}
-
-function durationClass(duration: number): string {
-  if (duration < 100) return 'profiler-text--success'
-  if (duration < 500) return 'profiler-text--warning'
-  return 'profiler-text--error'
 }
 
 function formatTime(iso: string): string {
@@ -45,6 +36,15 @@ function formatTime(iso: string): string {
 }
 
 export function ToolbarApp({ profile, token }: Props) {
+  return (
+    <PinsProvider profile={profile}>
+      <ToolbarItems profile={profile} token={token} />
+    </PinsProvider>
+  )
+}
+
+function ToolbarItems({ profile, token }: Props) {
+  const { env } = usePinsContext()
   const cd = profile.collectors_data || {}
   const requestData = cd['request'] as Record<string, any> | undefined
   const dbData = cd['database'] as DatabaseData | undefined
@@ -90,14 +90,16 @@ export function ToolbarApp({ profile, token }: Props) {
               <>
                 <div class="profiler-toolbar-panel-header">Performance</div>
                 <div class="profiler-toolbar-panel-content">
-                  <div class="profiler-toolbar-panel-row">
+                  <div class="profiler-toolbar-panel-row profiler-pin-row">
                     <span>Duration</span>
                     <strong class={durClass}>{profile.duration.toFixed(2)} ms</strong>
+                    <PinButton pin={{ kind: 'metric', id: 'request.duration' }} label="Duration" />
                   </div>
                   {allocatedObjects(profile) != null && (
-                    <div class="profiler-toolbar-panel-row" title={ALLOCATIONS_HINT}>
+                    <div class="profiler-toolbar-panel-row profiler-pin-row" title={ALLOCATIONS_HINT}>
                       <span>Allocations</span>
                       <strong>{formatAllocations(allocatedObjects(profile))}</strong>
+                      <PinButton pin={{ kind: 'metric', id: 'request.allocations' }} label="Allocations" />
                     </div>
                   )}
                   <div class="profiler-toolbar-panel-row">
@@ -300,12 +302,15 @@ export function ToolbarApp({ profile, token }: Props) {
       {envData && envData.total > 0 && (
         <ToolbarItem
           href={`/_profiler/profiles/${token}?tab=env`}
+          onOpen={env?.ensure ? () => { env.ensure() } : undefined}
           panel={<EnvPanel envData={envData} />}
         >
           <span class="profiler-text--muted profiler-text--xs">ENV</span>
           <span class="profiler-text--muted">{envData.total}</span>
         </ToolbarItem>
       )}
+
+      <PinBar />
 
       <a href="/_profiler/health" class="profiler-toolbar-item">Health</a>
       <a href="/_profiler" class="profiler-toolbar-item profiler-toolbar-logo">

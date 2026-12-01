@@ -1,5 +1,5 @@
 import { ComponentChildren } from 'preact'
-import { useState, useRef, useLayoutEffect } from 'preact/hooks'
+import { useState, useRef, useLayoutEffect, useEffect } from 'preact/hooks'
 
 interface Props {
   children: ComponentChildren
@@ -7,9 +7,11 @@ interface Props {
   href?: string
   className?: string
   panelLarge?: boolean
+  // Called each time the hover panel opens (to load what it lists, not at every render).
+  onOpen?: () => void
 }
 
-export function ToolbarItem({ children, panel, href, className, panelLarge }: Props) {
+export function ToolbarItem({ children, panel, href, className, panelLarge, onOpen }: Props) {
   const [visible, setVisible] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -41,6 +43,10 @@ export function ToolbarItem({ children, panel, href, className, panelLarge }: Pr
         el.style.transform = 'none'
       }
     }
+  }, [visible])
+
+  useEffect(() => {
+    if (visible) onOpen?.()
   }, [visible])
 
   const cls = [

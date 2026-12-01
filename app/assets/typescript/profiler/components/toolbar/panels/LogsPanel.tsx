@@ -1,4 +1,5 @@
 import { LogData, LogEntry } from '../../../dashboard/types'
+import { PinMetricRows } from '../../../pins/PinMetricRows'
 
 interface Props {
   logData: LogData
@@ -37,6 +38,7 @@ export function LogsPanel({ logData }: Props) {
         )}
       </div>
       <div class="profiler-toolbar-panel-content">
+        <PinMetricRows ids={['logs.count']} />
         {recent.map((entry: LogEntry, i: number) => (
           <div key={i} class="profiler-toolbar-panel-row" style="align-items:flex-start;gap:6px;">
             <span
