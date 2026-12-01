@@ -108,15 +108,6 @@ RSpec.describe "The env editor mode and write allow list", type: :request do
         expect(ENV.values_at("PROFILER_SPEC_FLAG", "PROFILER_SPEC_OTHER")).to eq(%w[changed changed])
         expect(overrides.keys).to contain_exactly("PROFILER_SPEC_FLAG", "PROFILER_SPEC_OTHER")
       end
-
-      it "still serves the variables and names the mode" do
-        get "/_profiler/api/env_vars", {}, local
-
-        expect(last_response.status).to eq(200)
-        expect(json["editor"]).to eq(mode.to_s)
-        expect(json["writable"]).to eq([])
-        expect(json["variables"]).to be_a(Hash)
-      end
     end
   end
 
@@ -217,6 +208,50 @@ RSpec.describe "The env editor mode and write allow list", type: :request do
     end
   end
 
+  describe "GET /_profiler/api/env_vars by mode" do
+    it "refuses with 403 in :off and shows no value" do
+      configure_editor(env_editor: :off)
+
+      get "/_profiler/api/env_vars", {}, local
+
+      expect(last_response.status).to eq(403)
+      expect(json).to eq("error" => json["error"], "editor" => "off")
+      expect(json["error"]).to include("config.env_editor")
+      expect(last_response.body).not_to include("original")
+    end
+
+    it "serves the variables, masked, and no write permission in :read" do
+      configure_editor(env_editor: :read, env_allowlist: %w[PROFILER_SPEC_FLAG])
+
+      get "/_profiler/api/env_vars", {}, local
+
+      expect(last_response.status).to eq(200)
+      expect(json["editor"]).to eq("read")
+      expect(json["writable"]).to eq([])
+      expect(json["variables"]["PROFILER_SPEC_FLAG"]).to eq("original")
+      expect(json["variables"]["PROFILER_SPEC_OTHER"]).to eq(Profiler::Redaction::MASK)
+    end
+
+    it "serves the variables and the writable ones in :write" do
+      get "/_profiler/api/env_vars", {}, local
+
+      expect(last_response.status).to eq(200)
+      expect(json["editor"]).to eq("write")
+      expect(json["writable"]).to include("PROFILER_SPEC_FLAG")
+    end
+
+    it "closes when the setting holds an invalid value" do
+      Profiler.configuration.instance_variable_set(:@env_editor, :bogus)
+
+      get "/_profiler/api/env_vars", {}, local
+      expect(last_response.status).to eq(403)
+
+      patch "/_profiler/api/env_vars", { key: "PROFILER_SPEC_FLAG", value: "changed" }, writing
+      expect(last_response.status).to eq(403)
+      expect(ENV["PROFILER_SPEC_FLAG"]).to eq("original")
+    end
+  end
+
   describe "GET /_profiler/api/env_vars" do
     it "keeps variables a name to value Hash and adds the mode and writable" do
       get "/_profiler/api/env_vars", {}, local
@@ -237,7 +272,7 @@ RSpec.describe "The env editor mode and write allow list", type: :request do
 
   describe "secret names with env_allowlist = :all" do
     let(:mask) { Profiler::Redaction::MASK }
-    let(:secrets) { %w[PROFILER_SPEC_API_KEY PROFILER_SPEC_DATABASE_URL KEY] }
+    let(:secrets) { %w[PROFILER_SPEC_API_KEY PROFILER_SPEC_DATABASE_URL APIKEY] }
 
     around do |example|
       saved = ENV.to_h.slice(*secrets)
