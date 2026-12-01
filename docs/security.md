@@ -128,6 +128,13 @@ checked. The check stays on with `config.api_forgery_protection = false`, as for
 So a page on another site cannot change `ENV` through `PUT /_profiler/api/env_vars` even when
 `cors_allowed_origins = ["*"]` is set.
 
+Only scheme, host and port of the `Origin` count: one that carries a path, a query, a fragment or
+user information (`user:pass@`) is refused, whatever its host. Behind a proxy that rewrites `Host`,
+the profiler's own origin no longer matches the `Origin` the browser sends: add the public origin
+(`https://profiler.example.com`) to `cors_allowed_origins`. This check does not protect against DNS
+rebinding: the rebound page is same-origin with the profiler for the browser, so its `Origin` and
+its `Host` agree. `authorization_mode` is what covers that case.
+
 The two extension schemes are accepted by default because the DevTools panel of the extension
 writes from its own pages (the replay and the "clear profiles" calls), with an `Origin` such as
 `chrome-extension://<id>` or `moz-extension://<id>`. The trade-off is deliberate: any extension

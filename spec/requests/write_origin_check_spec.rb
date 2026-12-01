@@ -87,7 +87,11 @@ RSpec.describe "Origin check on the profiler's writes", type: :request do
         ["a neighbouring scheme", { "HTTP_ORIGIN" => "safari-web-extension://abc" }],
         ["an extension scheme with a path", { "HTTP_ORIGIN" => "chrome-extension://abc/evil" }],
         ["an extension scheme with userinfo", { "HTTP_ORIGIN" => "chrome-extension://abc@evil.example" }],
-        ["an extension scheme without an id", { "HTTP_ORIGIN" => "chrome-extension://" }]
+        ["an extension scheme without an id", { "HTTP_ORIGIN" => "chrome-extension://" }],
+        ["the profiler's host with a path", { "HTTP_ORIGIN" => "http://localhost:3000/evil" }],
+        ["the profiler's host with a trailing slash", { "HTTP_ORIGIN" => "http://localhost:3000/" }],
+        ["the profiler's host with user information", { "HTTP_ORIGIN" => "http://user:pass@localhost:3000" }],
+        ["the profiler's host with a query", { "HTTP_ORIGIN" => "http://localhost:3000?x=1" }]
       ].each do |label, origin|
         it "refuses #{label}, with the forgery header, and changes nothing" do
           before_state = untouched_state
@@ -104,6 +108,14 @@ RSpec.describe "Origin check on the profiler's writes", type: :request do
           write(verb, base.merge(forgery, "HTTP_ORIGIN" => extension_origin))
           expect(last_response.status).to eq(200)
         end
+      end
+
+      it "refuses a third-party Origin with the forgery header, without relying on the CSRF check" do
+        before_state = untouched_state
+        write(verb, base.merge(forgery, "HTTP_ORIGIN" => foreign))
+        expect(last_response.status).to eq(403)
+        expect(JSON.parse(last_response.body)["error"]).to include("Cross-origin request refused")
+        expect(untouched_state).to eq(before_state)
       end
 
       it "refuses a third-party Origin without the forgery header" do
@@ -161,8 +173,23 @@ RSpec.describe "Origin check on the profiler's writes", type: :request do
   end
 
   it "covers a POST turned into a DELETE by _method" do
+    seed_override
+    before_state = [ENV.fetch(key, nil), File.read(overrides_file)]
     post "/_profiler/api/env_vars/reset_all", { _method: "delete" },
          base.merge(forgery, "HTTP_ORIGIN" => foreign)
     expect(last_response.status).to eq(403)
+    expect([ENV.fetch(key, nil), File.read(overrides_file)]).to eq(before_state)
+  end
+
+  it "refuses a DELETE on a clear route with a hostile Origin" do
+    delete "/_profiler/api/profiles/clear", {}, base.merge(forgery, "HTTP_ORIGIN" => foreign)
+    expect(last_response.status).to eq(403)
+    expect(JSON.parse(last_response.body)["error"]).to include("Cross-origin request refused")
+  end
+
+  it "refuses a POST on ajax/link with a hostile Origin" do
+    post "/_profiler/api/ajax/link", { parent: "a", child: "b" }, base.merge(forgery, "HTTP_ORIGIN" => foreign)
+    expect(last_response.status).to eq(403)
+    expect(JSON.parse(last_response.body)["error"]).to include("Cross-origin request refused")
   end
 end

@@ -36,11 +36,13 @@ module Profiler
 
       # The Origin's host and port against the Host header: the scheme is left out, since behind
       # a proxy that ends TLS the request says http while the browser's Origin says https, and the
-      # default port of the Origin's scheme is dropped.
+      # default port of the Origin's scheme is dropped. Only scheme, host and port count: an Origin
+      # that carries a path, a query, a fragment or user information is not a browser's, refused.
       def same_origin?(origin, request)
         uri = URI.parse(origin)
         host = request.get_header("HTTP_HOST").to_s.downcase
         return false if uri.host.nil? || host.empty?
+        return false if uri.userinfo || !uri.path.to_s.empty? || uri.query || uri.fragment
 
         authority = uri.port == uri.default_port ? uri.host.downcase : "#{uri.host.downcase}:#{uri.port}"
         host = host.delete_suffix(":#{uri.default_port}")

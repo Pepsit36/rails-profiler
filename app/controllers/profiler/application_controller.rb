@@ -34,7 +34,8 @@ module Profiler
 
     # A write (POST, PUT, PATCH, DELETE, a form's _method included: Rack has already turned it into
     # request.method) that carries an Origin must come from the profiler's own origin, a browser
-    # extension (chrome-extension:, moz-extension:) or one listed in cors_allowed_origins. Kept whatever api_forgery_protection says, as for the MCP endpoint.
+    # extension (chrome-extension:, moz-extension:) or one listed in cors_allowed_origins.
+    # Kept whatever api_forgery_protection says, as for the MCP endpoint.
     # No Origin (curl, a script, the cluster, the MCP proxy) is let through.
     def check_write_origin
       return if request.get? || request.head? || request.options?
