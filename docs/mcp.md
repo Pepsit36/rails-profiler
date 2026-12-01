@@ -741,6 +741,11 @@ List environment variables. By default shows only active overrides.
 | `include_all` | boolean | Return all ENV variables, not just overrides (default: `false`) |
 | `filter` | string | Case-insensitive substring filter on key name |
 
+With `config.env_editor = :off` the tool returns an error response (`error: true`) naming the setting
+and no value, and it does not ask a slave. With `:read` and `:write` it lists the values the masking
+lets through ([Sensitive data](security.md#sensitive-data)). The `env` section of `get_profile` says
+the variables are not shown for a profile recorded with `:off`.
+
 ---
 
 ### `set_env_var`

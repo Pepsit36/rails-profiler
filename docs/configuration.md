@@ -108,13 +108,35 @@ Profiler.configure do |config|
 
   # Sensitive data, masked before a profile is stored (see docs/security.md#sensitive-data).
   config.redact_sensitive_data = true
-  config.filter_parameters += [:iban]       # added to Rails' config.filter_parameters
-  config.env_allowlist += %w[APP_VERSION]   # ENV variables whose values are shown
+  # Added to Rails' config.filter_parameters. The defaults (Profiler::Configuration::DEFAULT_FILTER_PARAMETERS)
+  # are passw secret token _key crypt salt certificate otp ssn cvv cvc apikey database_url. A String
+  # or Symbol matches any name that contains it, in any case: :database_url masks DATABASE_URL,
+  # REPLICA_DATABASE_URL and DATABASE_URL_REPLICA, :apikey masks APIKEY. A bare KEY and STRIPEKEY
+  # are not matched (a :key entry would also mask KEYBOARD_LAYOUT and the `keyword` parameter);
+  # name them in filter_parameters if you need them masked. The list also filters request
+  # parameters, headers and bodies. docs/security.md#sensitive-data lists names and false positives.
+  config.filter_parameters += [:iban]
+  # ENV variables whose values are shown. Exact names are compared as written (ENV names are case
+  # sensitive). A Regexp is not anchored: /KEY/ matches every name that contains KEY, so write
+  # /\AFEATURE_/ or /\AFEATURE_.*\z/. The masking above applies on top, even with :all.
+  config.env_allowlist += %w[APP_VERSION]
 
   # Who may change ENV from the Env tab, the dashboard and the MCP env tools (docs/security.md#environment-editor).
-  config.env_editor = :write                # :write (default), :read (no write accepted) or :off
-  config.env_write_allowlist = nil          # nil: any variable the key policy accepts; or names and Regexps,
-                                            # e.g. %w[FEATURE_NEW_DASHBOARD] + [/\AFEATURE_/]
+  #   :write (default)  reads and writes, limited by env_write_allowlist
+  #   :read             shows the masked values, refuses every write
+  #   :off              shows nothing: GET /_profiler/api/env_vars and list_env_vars are refused, and
+  #                     profiles recorded from now on carry no ENV value
+  # Read at each request. A profile recorded before the change keeps what it held; clear_profiles
+  # purges it.
+  config.env_editor = :write
+  # nil: any variable the key policy accepts. Otherwise nil, :all or an Array of Strings, Symbols
+  # and Regexps (same syntax as env_allowlist, same case sensitivity, same absence of anchors).
+  # Limits writes, deletions and resets, never reading. Anything else raises an ArgumentError.
+  #   config.env_write_allowlist = %w[FEATURE_NEW_DASHBOARD] + [/\AFEATURE_[A-Z_]+\z/]
+  config.env_write_allowlist = nil
+
+  # Overrides saved in tmp_path are applied again at boot, before each job and before each console
+  # expression, also with :read and :off: env_editor only refuses new writes.
 
   # Outbound HTTP (Net::HTTP, so Faraday, RestClient, HTTParty...)
   config.track_http = true

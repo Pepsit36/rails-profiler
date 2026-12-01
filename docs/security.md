@@ -193,16 +193,32 @@ tool run against a slave is checked here first, then by the slave with its own c
 | `config.env_editor` | What it does |
 |---------------------|--------------|
 | `:write` (default) | Writes are accepted, as before the setting existed |
-| `:read` | Every write is refused: 403 `{ "error": "...", "editor": "read" }` from the API, an error response from the MCP tools. `GET /_profiler/api/env_vars` still answers, with the values masked as usual |
-| `:off` | Same refusals, `editor` is `"off"`. The `GET` is still served too (the Env tab and the profiles show the same masked values), and the interface hides the editing area |
+| `:read` | Every write is refused: 403 `{ "error": "...", "editor": "read" }` from the API, an error response from the MCP tools. `GET /_profiler/api/env_vars` and `list_env_vars` still answer, with the values masked as usual |
+| `:off` | Every write is refused (`editor` is `"off"`) and no `ENV` value is shown: `GET /_profiler/api/env_vars` answers 403 `{ "error": "...", "editor": "off" }`, `list_env_vars` returns an error response (never a value, on this process or through a slave), the Env collector keeps no variable for a job, a console expression or a test, and the Env tab of a displayed profile is empty with `editor: "off"` |
+
+In `:off`, these are the places the profiler reads `ENV` values from, and what each does:
+`GET /_profiler/api/env_vars` (refused), the MCP tool `list_env_vars` (refused before a slave is
+asked), `Profiler::Collectors::EnvCollector` (no variable stored), `Profiler::ProcessSnapshot.hydrate`
+(the Env tab of an HTTP profile, served by the profile page, the profile API, the toolbar data and
+the MCP tool `get_profile`: no variable) and the `get_profile` section `env` (a note instead of
+the variables). The profile pages, the dashboard Env tab and the toolbar panel read their data from
+those, so they show a "disabled" state. The write tools never return a value. Profiles saved
+before the switch keep what they held: run `clear_profiles` (MCP tool, or `DELETE
+/_profiler/api/profiles/clear`, `.../jobs/clear`, `.../console/clear` and `.../tests/clear`) to purge
+them. The setting is read at each request, and a value the code cannot read (an instance variable
+set around the setter) is treated as `:off`, never as `:write`.
 
 Any other value raises an `ArgumentError` that lists the three. A String (`"read"`) is accepted.
 
 `config.env_write_allowlist` is `nil` by default: any variable is writable, subject to the key
-policy. Set it to a list of names and Regexps, with the syntax of `config.env_allowlist`, and a
+policy. Set it to `:all`, or to an Array of Strings, Symbols and Regexps, with the syntax of
+`config.env_allowlist` (anything else raises an `ArgumentError` when it is set), and a
 write, a deletion or a reset of any other variable is refused with a 403 whose `error` names the
 variable and `config.env_write_allowlist`. It never restricts reading. The checks run in this
 order: the mode, the list, then the key policy (a listed `DATABASE_URL` is still refused, 422).
+Names are compared as written, so `FEATURE_X` and `feature_x` are two variables (the masking
+filter is the one thing that ignores case). A Regexp is not anchored: `/KEY/` matches every name
+that contains `KEY`; write `/\AFEATURE_[A-Z_]+\z/` to match a whole name.
 
 `reset_all` with a list resets only the overrides of listed variables and leaves the others in
 place: the API answers `{ "reset": true, "skipped": ["NAME"] }` and the MCP tool names them. It is
@@ -211,7 +227,9 @@ variable the list forbids writing.
 
 `GET /_profiler/api/env_vars` adds `editor` (the mode) and `writable` (those of the returned
 variables that a write would be accepted for: empty unless the mode is `:write`, the listed names
-only, and without the protected ones). `variables` keeps its shape.
+only, and without the protected ones). `variables` keeps its shape. These two fields are exposed
+for the toolbar and the dashboard; the Env tab and panel only use `editor` for now, to show the
+disabled state.
 
 These checks work together with the others: `config.mcp_read_only` removes the write tools from
 the MCP server whatever `env_editor` says, `authorization_mode` and the `Origin` check still decide
@@ -304,14 +322,28 @@ is stored through its `inspect`: Active Record masks attributes there with its
 `filter_attributes`, which follow your application's `config.filter_parameters` only, not the
 profiler's own list.
 
-A variable whose name holds `KEY`, `SECRET`, `TOKEN`, `PASSWORD` or `PASSWD` as a whole segment (at
-the start, at the end or between underscores, in any case: `KEY`, `API_KEY`, `SECRET_KEY_BASE`,
-`GITHUB_TOKEN`, `DB_PASSWORD`), or that is `DATABASE_URL` or ends in `_DATABASE_URL`, is always masked
-in the `ENV` views of the profiler, even when `config.env_allowlist` names it or is `:all`
-(`Profiler::Redaction::SECRET_ENV_NAME`). A segment, not any substring: `KEYBOARD_LAYOUT`,
-`MONKEY_PATCH` and `TOKENIZER_MODE` stay visible when they are allowed. This holds while
-`config.redact_sensitive_data` is on; with it off, nothing is masked beyond `config.env_allowlist`.
-It does not change `DEFAULT_FILTER_PARAMETERS`, which also filters request parameters.
+The `ENV` views follow the same filter as everything else the profiler captures
+(`config.filter_parameters`, whose defaults are `Profiler::Configuration::DEFAULT_FILTER_PARAMETERS`):
+a name is masked when it contains one of the entries, in any case, and it is masked even when
+`config.env_allowlist` names it or is `:all`. This holds while `config.redact_sensitive_data` is on;
+with it off, nothing is masked beyond `config.env_allowlist`. There is no second list for `ENV`.
+The defaults include `apikey` and `database_url`, which are also applied to request parameters,
+headers and bodies. What this does with common names:
+
+| Masked | Why |
+|--------|-----|
+| `APIKEY`, `API_KEY` | `apikey`, `_key` |
+| `SECRET`, `SECRET_KEY_BASE` | `secret` |
+| `GITHUB_TOKEN`, `TOKENIZER_MODE` | `token` (`TOKENIZER_MODE` is a false positive that was already there) |
+| `DB_PASSWORD`, `DB_PASSWD` | `passw` |
+| `DATABASE_URL`, `REPLICA_DATABASE_URL`, `DATABASE_URL_REPLICA` | `database_url` |
+
+| Not masked | Why |
+|------------|-----|
+| `KEY`, `STRIPEKEY` | a `key` entry would also mask `KEYBOARD_LAYOUT`, `MONKEY_PATCH` and the `keyword` parameter, and a Regexp anchored on the whole name would make every body be parsed for the filter. Add `:stripekey` (or the name you need) to `config.filter_parameters` |
+| `KEYBOARD_LAYOUT`, `MONKEY_PATCH` | no entry matches them |
+
+A name outside `config.env_allowlist` is masked whatever its name: the default list is closed.
 
 A masked `ENV` value exported from the Env tab is exported as `[FILTERED]`. The import skips such
 lines, and the server refuses `[FILTERED]` as a value (422 from `/_profiler/api/env_vars`, an
