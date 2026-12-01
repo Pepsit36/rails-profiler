@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PinButton } from '../../../pins/PinButton'
 import { PinsProvider, usePinsContext } from '../../../pins/PinsContext'
 import { envAnswer, injectPins, makeProfile } from '../../../pins/testing'
 import { DatabasePanel } from './DatabasePanel'
@@ -54,9 +55,12 @@ describe('pin icon in a numeric panel', () => {
     expect(reached).not.toHaveBeenCalled()
   })
 
-  it('shows the current value on the row', () => {
+  it('shows the current value on the row, and exactly the pinnable rows of the panel', () => {
     inAnchor('write', <DatabasePanel dbData={dbData} />)
-    expect(screen.getByText('SQL queries').parentElement!.textContent).toContain('3')
+    expect(screen.getByText('SQL queries').parentElement!.querySelector('strong')!.textContent).toBe('3')
+    expect(screen.getByText('Slow queries').parentElement!.querySelector('strong')!.textContent).toBe('1')
+    const labels = screen.getAllByRole('button', { name: /^Pin / }).map(b => b.getAttribute('aria-label'))
+    expect(labels).toEqual(['Pin SQL queries', 'Pin SQL time', 'Pin Slow queries'])
   })
 
   it('is absent when env_editor is off', () => {
@@ -67,6 +71,46 @@ describe('pin icon in a numeric panel', () => {
   it('is absent without the pins context (panel on its own)', () => {
     render(<DatabasePanel dbData={dbData} />)
     expect(screen.queryByRole('button', { name: /Pin/ })).toBeNull()
+  })
+})
+
+describe('pin icon inside a link', () => {
+  const full = Array.from({ length: 24 }, (_, i) => ({ kind: 'metric' as const, id: `m${i}` }))
+
+  function pinInAnchor() {
+    const reached = vi.fn()
+    render(
+      <PinsProvider profile={makeProfile('write')}>
+        <a href="/x" onClick={() => reached('click')} onAuxClick={() => reached('auxclick')}>
+          <PinButton pin={{ kind: 'metric', id: 'db.queries' }} label="SQL queries" />
+        </a>
+        <PinsProbe />
+      </PinsProvider>
+    )
+    return { reached, button: screen.getByRole('button', { name: 'Pin SQL queries' }) }
+  }
+
+  it('at the cap: aria-disabled, out of the tab order, and the click is swallowed', () => {
+    injectPins(full)
+    const { reached, button } = pinInAnchor()
+    expect(button.hasAttribute('disabled')).toBe(false)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.getAttribute('tabindex')).toBe('-1')
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    button.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+    expect(reached).not.toHaveBeenCalled()
+    expect(pinsNow()).toHaveLength(24)
+  })
+
+  it('a middle click is cancelled and does not reach the link', () => {
+    injectPins([])
+    const { reached, button } = pinInAnchor()
+    const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+    button.dispatchEvent(aux)
+    expect(aux.defaultPrevented).toBe(true)
+    expect(reached).not.toHaveBeenCalled()
+    expect(pinsNow()).toEqual([])
   })
 })
 
@@ -125,6 +169,26 @@ describe('Env panel', () => {
     const click = new MouseEvent('click', { bubbles: true, cancelable: true })
     filter.dispatchEvent(click)
     expect(click.defaultPrevented).toBe(true)
+    expect(reached).not.toHaveBeenCalled()
+  })
+
+  it('a middle click, a press or a drag in the filter stay in the filter', async () => {
+    const { reached } = await openPanel({ A: '1' })
+    await screen.findByText('A')
+    const onPage = vi.fn()
+    const types = ['mousedown', 'pointerdown', 'auxclick']
+    types.forEach(t => document.addEventListener(t, onPage))
+    const filter = screen.getByLabelText('Filter variables by name')
+    const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+    filter.dispatchEvent(aux)
+    filter.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    filter.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
+    const drag = new Event('dragstart', { bubbles: true, cancelable: true })
+    filter.dispatchEvent(drag)
+    types.forEach(t => document.removeEventListener(t, onPage))
+    expect(aux.defaultPrevented).toBe(true)
+    expect(drag.defaultPrevented).toBe(true)
+    expect(onPage).not.toHaveBeenCalled()
     expect(reached).not.toHaveBeenCalled()
   })
 

@@ -110,6 +110,51 @@ describe('pin store', () => {
     expect(store.getPins()).toEqual([env('OLD'), env('NEW')])
   })
 
+  it('does not bring back a pin removed while an asynchronous load was pending', async () => {
+    let resolve!: (pins: Pin[]) => void
+    const saves: Pin[][] = []
+    const store = createPinStore({ load: () => new Promise<Pin[]>(r => { resolve = r }), save: pins => { saves.push(pins) } })
+    store.add(env('GONE'))
+    store.remove(env('GONE'))
+    resolve([env('GONE'), env('KEPT')])
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(store.getPins()).toEqual([env('KEPT')])
+  })
+
+  it('saves nothing before the load answered, then saves the merged list once', async () => {
+    let resolve!: (pins: Pin[]) => void
+    const saves: Pin[][] = []
+    const store = createPinStore({ load: () => new Promise<Pin[]>(r => { resolve = r }), save: pins => { saves.push(pins) } })
+    store.add(env('NEW'))
+    expect(saves).toEqual([])
+    resolve([env('OLD')])
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(saves).toEqual([[env('OLD'), env('NEW')]])
+  })
+
+  it('keeps one save in flight and ends on the last state', async () => {
+    const releases: Array<() => void> = []
+    const saves: Pin[][] = []
+    const store = createPinStore({
+      load: () => [],
+      save: pins => { saves.push(pins); return new Promise<void>(r => { releases.push(r) }) },
+    })
+    store.add(env('A'))
+    store.add(env('B'))
+    store.add(env('C'))
+    expect(saves).toEqual([[env('A')]])
+    releases[0]()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(saves).toEqual([[env('A')], [env('A'), env('B'), env('C')]])
+    releases[1]()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(saves).toHaveLength(2)
+  })
+
   it('follows what the adapter pushes, and stops after destroy', () => {
     const { adapter, push, hasListener } = memoryAdapter()
     const store = createPinStore(adapter)

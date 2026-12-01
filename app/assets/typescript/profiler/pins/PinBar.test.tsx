@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PinBar } from './PinBar'
-import { PinsProvider } from './PinsContext'
+import { PinsProvider, usePinsContext } from './PinsContext'
+import { ENV_GRACE_MS } from './useEnvVars'
 import { envAnswer, injectPins, makeProfile } from './testing'
 
 const api = vi.hoisted(() => ({
@@ -323,5 +324,234 @@ describe('removal and refresh', () => {
     expect(api.getEnvVars).toHaveBeenCalledTimes(1)
     window.dispatchEvent(new Event('focus'))
     await waitFor(() => expect(api.getEnvVars).toHaveBeenCalledTimes(2))
+  })
+})
+
+function deferred<T = unknown>() {
+  let resolve!: (v: T) => void
+  let reject!: (e: unknown) => void
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
+}
+
+async function typeAndEnter(name: string, value: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Edit ${name}` }))
+  const field = screen.getByLabelText(`New value of ${name}`) as HTMLInputElement
+  fireEvent.input(field, { target: { value } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+  return field
+}
+
+describe('read after a write', () => {
+  beforeEach(() => injectPins([{ kind: 'env', name: 'PLAIN' }]))
+
+  it('never settles on the answer of a read that started before the write', async () => {
+    mount()
+    await screen.findByText('abc')
+    const early = deferred()
+    api.getEnvVars.mockReturnValueOnce(early.promise)
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(api.getEnvVars).toHaveBeenCalledTimes(2))
+    api.getEnvVars.mockResolvedValue(envAnswer({ variables: { PLAIN: 'xyz' } }))
+    await typeAndEnter('PLAIN', 'xyz')
+    await waitFor(() => expect(api.updateEnvVar).toHaveBeenCalled())
+    // The late answer carries a value from before the write.
+    early.resolve(envAnswer({ variables: { PLAIN: 'before-write' } }))
+    await screen.findByText('xyz')
+    expect(screen.queryByText('before-write')).toBeNull()
+    expect(api.getEnvVars).toHaveBeenCalledTimes(3)
+  })
+
+  it('marks the chip stale when the read after a successful write fails, and offers nothing to edit', async () => {
+    const { container } = mount()
+    await screen.findByText('abc')
+    api.getEnvVars.mockRejectedValue(new TypeError('Failed to fetch'))
+    await typeAndEnter('PLAIN', 'xyz')
+    await screen.findByRole('button', { name: 'Refresh PLAIN' })
+    await waitFor(() => expect(screen.queryByLabelText('New value of PLAIN')).toBeNull())
+    expect(container.querySelector('.profiler-pin.is-stale')).not.toBeNull()
+    expect(container.querySelector('.profiler-pin')!.getAttribute('title')).toContain('out of date')
+    expect(screen.queryByRole('button', { name: 'Edit PLAIN' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Reset PLAIN/ })).toBeNull()
+  })
+
+  it('a click on the refresh button reads again and gives back the edit', async () => {
+    const { container } = mount()
+    await screen.findByText('abc')
+    api.getEnvVars.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await typeAndEnter('PLAIN', 'xyz')
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh PLAIN' }))
+    await screen.findByRole('button', { name: 'Edit PLAIN' })
+    expect(container.querySelector('.is-stale')).toBeNull()
+  })
+
+  it('the next focus of the window also reads again', async () => {
+    const { container } = mount()
+    await screen.findByText('abc')
+    api.getEnvVars.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await typeAndEnter('PLAIN', 'xyz')
+    await waitFor(() => expect(container.querySelector('.is-stale')).not.toBeNull())
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(container.querySelector('.is-stale')).toBeNull())
+  })
+})
+
+describe('values that contain the mask', () => {
+  it('shows a partly hidden value as it comes and does not edit it', async () => {
+    api.getEnvVars.mockResolvedValue(envAnswer({ variables: { URL: 'postgres://u:[FILTERED]@h/db' }, writable: ['URL'] }))
+    injectPins([{ kind: 'env', name: 'URL' }])
+    const { container } = mount()
+    await screen.findByText('postgres://u:[FILTERED]@h/db')
+    expect(screen.queryByRole('button', { name: 'Edit URL' })).toBeNull()
+    expect(container.querySelector('.profiler-pin')!.getAttribute('title')).toContain('partly hidden')
+  })
+
+  it('a normal value stays editable', async () => {
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    mount()
+    expect(await screen.findByRole('button', { name: 'Edit PLAIN' })).toBeTruthy()
+  })
+
+  it('never sends a draft that contains the mask', async () => {
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    mount()
+    await typeAndEnter('PLAIN', 'a [FILTERED] b')
+    expect((await screen.findByRole('alert')).textContent).toContain('[FILTERED]')
+    expect(api.updateEnvVar).not.toHaveBeenCalled()
+  })
+
+  it('never sends the exact mask either', async () => {
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    mount()
+    await typeAndEnter('PLAIN', '[FILTERED]')
+    await screen.findByRole('alert')
+    expect(api.updateEnvVar).not.toHaveBeenCalled()
+  })
+})
+
+describe('what a 403 means', () => {
+  beforeEach(() => injectPins([{ kind: 'env', name: 'PLAIN' }]))
+
+  it('a 403 that does not name editor off is an error, not off, and is asked again later', async () => {
+    api.getEnvVars.mockRejectedValueOnce(refusal(403, { error: 'Forbidden origin' }))
+    const { container } = mount()
+    await waitFor(() => expect(container.querySelector('.profiler-pin-value')!.textContent).toBe('?'))
+    expect(container.querySelector('.profiler-pinbar')).not.toBeNull()
+    window.dispatchEvent(new Event('focus'))
+    await screen.findByText('abc')
+  })
+
+  it('off learnt from the route lasts until the displayed profile changes', async () => {
+    api.getEnvVars.mockRejectedValueOnce(refusal(403, { error: 'off', editor: 'off' }))
+    const ui = mount()
+    await waitFor(() => expect(ui.container.querySelector('.profiler-pinbar')).toBeNull())
+    ui.rerender(<PinsProvider profile={makeProfile('write', 'next')}><PinBar /></PinsProvider>)
+    await screen.findByText('abc')
+    expect(api.getEnvVars).toHaveBeenCalledTimes(2)
+  })
+
+  it('the editor of the new profile decides again: off hides, then write shows', async () => {
+    const ui = mount()
+    await screen.findByText('abc')
+    ui.rerender(<PinsProvider profile={makeProfile('off', 'other')}><PinBar /></PinsProvider>)
+    await waitFor(() => expect(ui.container.querySelector('.profiler-pinbar')).toBeNull())
+    ui.rerender(<PinsProvider profile={makeProfile('write', 'third')}><PinBar /></PinsProvider>)
+    await screen.findByText('abc')
+  })
+})
+
+describe('reading when a panel opens', () => {
+  function Opener() {
+    const { env } = usePinsContext()
+    return <button type="button" onClick={() => { env?.ensure() }}>open</button>
+  }
+  const settle = () => new Promise(r => setTimeout(r, 0))
+
+  it('two close openings make one request', async () => {
+    injectPins([])
+    render(<PinsProvider profile={makeProfile('write')}><Opener /></PinsProvider>)
+    fireEvent.click(screen.getByText('open'))
+    await waitFor(() => expect(api.getEnvVars).toHaveBeenCalledTimes(1))
+    await settle()
+    fireEvent.click(screen.getByText('open'))
+    fireEvent.click(screen.getByText('open'))
+    await settle()
+    expect(api.getEnvVars).toHaveBeenCalledTimes(1)
+  })
+
+  it('an opening after the grace delay reads again', async () => {
+    injectPins([])
+    render(<PinsProvider profile={makeProfile('write')}><Opener /></PinsProvider>)
+    fireEvent.click(screen.getByText('open'))
+    await waitFor(() => expect(api.getEnvVars).toHaveBeenCalledTimes(1))
+    await settle()
+    const later = Date.now() + ENV_GRACE_MS + 1
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later)
+    fireEvent.click(screen.getByText('open'))
+    await waitFor(() => expect(api.getEnvVars).toHaveBeenCalledTimes(2))
+    now.mockRestore()
+  })
+})
+
+describe('focus', () => {
+  beforeEach(() => injectPins([{ kind: 'env', name: 'PLAIN' }]))
+
+  it('goes back to the field after a refusal, and the error goes away on blur', async () => {
+    const pending = deferred()
+    api.updateEnvVar.mockReturnValue(pending.promise)
+    mount()
+    const field = await typeAndEnter('PLAIN', 'xyz')
+    await waitFor(() => expect(field.readOnly).toBe(true))
+    field.blur()
+    expect(document.activeElement).not.toBe(field)
+    pending.reject(refusal(422, { error: 'Key not allowed' }))
+    await screen.findByRole('alert')
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    field.blur()
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('goes back to the value button after Escape', async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit PLAIN' }))
+    fireEvent.keyDown(screen.getByLabelText('New value of PLAIN'), { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit PLAIN' })))
+  })
+
+  it('goes back to the value button after an Enter that went through', async () => {
+    mount()
+    await typeAndEnter('PLAIN', 'xyz')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit PLAIN' })))
+  })
+
+  it('stays on the switch after a refusal', async () => {
+    api.updateEnvVar.mockRejectedValue(refusal(422, { error: 'No' }))
+    injectPins([{ kind: 'env', name: 'FLAG' }])
+    mount()
+    fireEvent.click(await screen.findByRole('switch', { name: 'FLAG' }))
+    await screen.findByRole('alert')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'FLAG' })))
+  })
+})
+
+describe('events that start in the chip field', () => {
+  it('a press, a middle click or a drag do not leave the field', async () => {
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit PLAIN' }))
+    const field = screen.getByLabelText('New value of PLAIN')
+    const onPage = vi.fn()
+    const types = ['mousedown', 'pointerdown', 'auxclick']
+    types.forEach(t => document.addEventListener(t, onPage))
+    const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+    field.dispatchEvent(aux)
+    field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    field.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
+    const drag = new Event('dragstart', { bubbles: true, cancelable: true })
+    field.dispatchEvent(drag)
+    types.forEach(t => document.removeEventListener(t, onPage))
+    expect(aux.defaultPrevented).toBe(true)
+    expect(drag.defaultPrevented).toBe(true)
+    expect(onPage).not.toHaveBeenCalled()
   })
 })

@@ -3,9 +3,9 @@ import type { Profile } from '../dashboard/types'
 import type { Pin } from './model'
 import type { PinAdapter } from './store'
 
-export function makeProfile(editor?: 'off' | 'read' | 'write'): Profile {
+export function makeProfile(editor?: 'off' | 'read' | 'write', token = 't'): Profile {
   return {
-    token: 't', status: 200, duration: 12.5, method: 'GET', path: '/',
+    token, status: 200, duration: 12.5, method: 'GET', path: '/',
     collectors_data: {
       request: {},
       database: { total_queries: 3, total_duration: 4.2, slow_queries: 1, cached_queries: 0, queries: [] },
