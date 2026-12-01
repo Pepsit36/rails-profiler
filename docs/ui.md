@@ -146,9 +146,56 @@ failed.
 
 ![Mailers panel](screenshots/toolbar-panel-mailer.png)
 
-**Environment**: the number of `ENV` variables.
+**Environment**: the number of `ENV` variables, a filter by name, the first 50 matching variables
+(then "N more, refine the filter") and a pin icon per variable. The list is loaded when the panel
+opens. The Env tab of the dashboard stays one click away: the item is a link to it.
 
 ![Environment panel](screenshots/toolbar-panel-env.png)
+
+### Pins
+
+A pin keeps a value in view in the bar, after the items, in a zone of its own. Two kinds:
+
+- **Numbers the toolbar already shows**, read only: status, duration, allocations, SQL queries, SQL
+  time, slow queries, XHR, XHR time, events, views, cache hit rate, outbound HTTP, outbound HTTP
+  time, logs and jobs. Each has a pin icon on its row in the hover panel of the item. A pinned
+  number takes the value of the profile of the page being displayed, so it changes on every page.
+  When that profile does not carry it, the chip is greyed with a dash.
+- **`ENV` variables**, from the Env panel.
+
+Gestures: the pin icon pins, then unpins (it is filled while pinned); the cross of a chip removes
+it. Pins are kept in order of addition, without duplicate, 24 at most. The icons and the filter
+field of the panels do not follow the link of the item.
+
+Environment pins, by `config.env_editor`:
+
+| Mode | Pins zone | Value |
+|------|-----------|-------|
+| `:off` | hidden, and no pin icon in any panel | no value, no request (the route answers 403) |
+| `:read` | shown | value visible, no edit, no reset |
+| `:write` | shown | editable when the name is in `config.env_write_allowlist` (or when it is not set) |
+
+In `:write`, a click on the value opens a field in the chip: Enter applies at once, without
+confirmation, Escape cancels. A value that is exactly `true` or `false` is a switch instead (nothing
+else is read as a boolean: `True` and `1` stay text). The chip shows the value after the server's
+answer, so a refusal (403, 422, network) leaves the previous value and shows a short message. An
+empty value is refused in the chip because the API would delete the variable; delete from the Env
+tab. A variable overridden by the profiler carries an "overridden" mark and a button that restores
+its original value. A hidden value (`[FILTERED]`) is shown as is and cannot be edited, a name
+outside the allowlist is read only, and a name missing from the environment shows "not set", greyed.
+The values are read when the toolbar mounts, after each edit or reset and when the window regains
+focus, never by polling. With a cluster node selected, the values read and written are those of that
+node.
+
+Storage: the pins are in the `localStorage` of the page under `profiler-pins:v1`
+(`{ "v": 1, "pins": [...] }`), shared between tabs by the `storage` event. Corrupted content or
+another version reads as no pins; when `localStorage` is unavailable the pins live in memory until
+the page unloads. An extension can store them elsewhere: before the toolbar mounts, set
+`window.__PROFILER_PIN_ADAPTER__ = { load, save, subscribe? }`. `load()` returns the list of pins
+(`{ kind: "env", name }` or `{ kind: "metric", id }`) or a promise of it, `save(pins)` receives the
+whole list, `subscribe(callback)` may call `callback(pins)` when another context changes it and
+return a function that stops it. An object without `load` and `save` is ignored. A defect in the
+pins hides them without affecting the rest of the bar.
 
 ---
 
