@@ -19,6 +19,10 @@ every commit of every tag interval is accounted for one way or the other.
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-01
+
+<!-- stamped -->
+
 ### Added
 
 - **Toolbar pins**: pin the values you watch to the toolbar. A pin icon on the rows of the hover panels pins a number the toolbar already shows (status, duration, allocations, SQL queries, SQL time, slow queries, XHR, XHR time, events, views, cache hit rate, outbound HTTP and its time, logs, jobs), whose chip takes the value of the profile of the current page and shows a dash when that profile does not carry it. The Env panel now lists the variables with a name filter (50 rows, then "N more, refine the filter") and a pin icon per variable. Pins sit in a separate zone of the bar, in order of addition, and each chip has a button to remove it. They are kept in the `localStorage` of the page (memory when it is unavailable), shared between tabs, and an extension can store them elsewhere by setting `window.__PROFILER_PIN_ADAPTER__` (`load`, `save`, optional `subscribe`) before the toolbar mounts.
