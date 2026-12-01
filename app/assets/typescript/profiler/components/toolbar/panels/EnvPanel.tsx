@@ -13,7 +13,7 @@ export function EnvPanel({ envData }: Props) {
       <div class="profiler-toolbar-panel-content">
         <div class="profiler-toolbar-panel-row">
           <span>Variables</span>
-          <strong>{envData.total}</strong>
+          <strong>{envData.editor === 'off' ? 'disabled' : envData.total}</strong>
         </div>
       </div>
     </>
