@@ -397,5 +397,52 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
         expect(html).to match(%r{<style[^>]*>.*#profiler-toolbar \.profiler-pinbar.*#profiler-toolbar \.profiler-pin-remove.*</style>}m)
       end
     end
+
+    describe "layout of the pin zone" do
+      let(:root) { File.expand_path("../..", __dir__) }
+      let(:css) { described_class.toolbar_styles.gsub(%r{/\*.*?\*/}m, "") }
+      let(:scss) { File.read(File.join(root, "app/assets/stylesheets/profiler/_toolbar.scss")) }
+
+      def injected_rule(selector)
+        css[/(?:\A|\})\s*#{Regexp.escape("#profiler-toolbar #{selector}")}\s*\{(.*?)\}/m, 1]
+      end
+
+      def scss_rule(selector)
+        scss[/^#{Regexp.escape(selector)} \{(.*?)^\}/m, 1]
+      end
+
+      it "lets the bar grow in height, so that a row of pins fits under the items" do
+        bar = css[/(?:\A|\})\s*#profiler-toolbar\s*\{(.*?)\}/m, 1]
+
+        expect(bar).to match(/min-height:\s*44px/)
+        expect(bar).not_to match(/(?<![\w-])height:/)
+      end
+
+      it "wraps the pin zone under the items by itself, whatever the number of items, with no script" do
+        container = injected_rule(".profiler-toolbar-container")
+        main = injected_rule(".profiler-toolbar-main")
+        pinbar = injected_rule(".profiler-pinbar")
+
+        expect(container).to match(/flex-wrap:\s*wrap/)
+        expect(container).to match(/min-height:\s*43px/)
+        expect(main).to match(/flex:\s*none/)
+        expect(main).not_to match(/flex-wrap:\s*wrap/)
+        expect(pinbar).to match(/flex:\s*1 1 320px/)
+        expect(pinbar).to match(/flex-wrap:\s*wrap/)
+        expect(pinbar).to match(/min-width:\s*0/)
+        expect(pinbar).not_to match(/overflow/)
+      end
+
+      it "keeps the dashboard stylesheet in step with the injected rules" do
+        {".profiler-toolbar-container" => ["flex-wrap: wrap", "min-height: 43px"],
+         ".profiler-toolbar-main" => ["flex: none"],
+         ".profiler-pinbar" => ["flex: 1 1 320px", "flex-wrap: wrap", "min-width: 0"]}.each do |selector, declarations|
+          declarations.each do |declaration|
+            expect(scss_rule(selector)).to include(declaration), "#{selector} lacks #{declaration} in _toolbar.scss"
+            expect(injected_rule(selector)).to include(declaration), "#{selector} lacks #{declaration} in the injected CSS"
+          end
+        end
+      end
+    end
   end
 end

@@ -172,6 +172,10 @@ that start there are stopped. At the 24 pins limit the pin icons of the unpinned
 the icons in them cannot be reached with the keyboard; the chips themselves, outside any panel,
 can (Tab, Enter, Escape).
 
+When the bar is too narrow for the pins after the items, the pin zone drops to a row of its own under
+the items and the chips wrap. Tab order: the items, Health, Profiler, then the pins (before, the pins
+sat between ENV and Health).
+
 Environment pins, by `config.env_editor`:
 
 | Mode | Pins zone | Value |

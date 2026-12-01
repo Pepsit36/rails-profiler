@@ -21,7 +21,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: 44px;
+  min-height: 44px;
   background: var(--profiler-glass-bg);
   backdrop-filter: var(--profiler-blur);
   -webkit-backdrop-filter: var(--profiler-blur);
@@ -63,8 +63,19 @@
 
 .profiler-toolbar-container {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
-  height: 100%;
+  align-content: flex-start;
+  min-height: 43px;
+}
+
+// The items and the links of the bar: one row that never wraps. The pin zone is its sibling, so it is
+// the only thing that moves to a row of its own when the width runs short.
+.profiler-toolbar-main {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  min-height: 43px;
 }
 
 // ============================================================================
@@ -405,10 +416,15 @@ a.profiler-toolbar-item {
 
 .profiler-pinbar {
   display: flex;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-  margin-left: 4px;
+  align-content: center;
+  gap: 4px 6px;
+  min-width: 0;
+  min-height: 43px;
+  box-sizing: border-box;
+  padding: 3px 10px;
   border-left: 1px solid var(--profiler-border-strong);
   border-right: 1px solid var(--profiler-border);
 }

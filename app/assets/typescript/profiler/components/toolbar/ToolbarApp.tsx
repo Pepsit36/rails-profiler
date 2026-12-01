@@ -71,6 +71,7 @@ function ToolbarItems({ profile, token }: Props) {
   return (
     <>
       <div class="profiler-toolbar-container">
+      <div class="profiler-toolbar-main">
       {requestData && (
         <>
           <ToolbarItem
@@ -310,8 +311,6 @@ function ToolbarItems({ profile, token }: Props) {
         </ToolbarItem>
       )}
 
-      <PinBar />
-
       <a href="/_profiler/health" class="profiler-toolbar-item">Health</a>
       <a href="/_profiler" class="profiler-toolbar-item profiler-toolbar-logo">
         <svg class="profiler-toolbar-logo-mark" viewBox="24 32 80 64" width="16" height="13" aria-hidden="true" focusable="false">
@@ -323,6 +322,9 @@ function ToolbarItems({ profile, token }: Props) {
         </svg>
         Profiler
       </a>
+      </div>
+
+      <PinBar />
     </div>
     </>
   )
