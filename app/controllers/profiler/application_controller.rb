@@ -2,6 +2,7 @@
 
 require_relative "../../../lib/profiler/cluster/security"
 require_relative "../../../lib/profiler/peers"
+require_relative "../../../lib/profiler/origin_check"
 
 module Profiler
   class ApplicationController < ActionController::Base
@@ -12,6 +13,7 @@ module Profiler
 
     before_action :check_authorization
     before_action :authorize_request
+    before_action :check_write_origin
     # Declared after the access checks, so that an unauthorized request gets its 403 first.
     protect_from_forgery with: :exception
 
@@ -28,6 +30,18 @@ module Profiler
       return if Profiler.configuration.authorized?(request)
 
       deny("Not authorized to access the profiler")
+    end
+
+    # A write (POST, PUT, PATCH, DELETE, a form's _method included: Rack has already turned it into
+    # request.method) that carries an Origin must come from the profiler's own origin or one listed
+    # in cors_allowed_origins. Kept whatever api_forgery_protection says, as for the MCP endpoint.
+    # No Origin (curl, a script, the cluster, the MCP proxy) is let through.
+    def check_write_origin
+      return if request.get? || request.head? || request.options?
+      return if cluster_master_request?
+
+      denial = Profiler::OriginCheck.denial(request)
+      deny(denial) if denial
     end
 
     # Decided by the profiler's own setting, not by the application's allow_forgery_protection,

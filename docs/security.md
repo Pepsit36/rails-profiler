@@ -108,6 +108,31 @@ without a CORS preflight, which the profiler does not grant. Your own scripts th
 should send `X-Profiler-Request: 1`. To accept mutations without it, as before 0.30.6, set
 `config.api_forgery_protection = false`.
 
+#### Origin check on writes
+
+On top of the header, a write that carries an `Origin` header is refused with a 403 (JSON for the
+API, `Cross-origin request refused: Origin <origin> is not allowed`) unless that `Origin` is one of:
+
+- the profiler's own origin: same host and port as the `Host` header, the scheme is ignored so
+  that a proxy ending TLS does not matter;
+- an origin listed by name in `config.cors_allowed_origins`.
+
+`"*"` does not authorize a write through this check, and `Origin: null` is always refused. A
+request without an `Origin` (curl, scripts, server to server calls, the MCP proxy) is not
+concerned, and neither are cluster calls carrying a valid `cluster_secret`. A `GET` is not
+checked. The check stays on with `config.api_forgery_protection = false`, as for the MCP endpoint.
+So a page on another site cannot change `ENV` through `PUT /_profiler/api/env_vars` even when
+`cors_allowed_origins = ["*"]` is set.
+
+A write sent by the browser extension from its own pages (the replay and the "clear profiles"
+calls of the DevTools panel) carries an `Origin` such as `chrome-extension://<id>` or
+`moz-extension://<id>`, which is neither the profiler's origin nor listed, so it is refused. To
+allow it, list that exact origin:
+
+```ruby
+config.cors_allowed_origins = ["chrome-extension://<your extension id>"]
+```
+
 ### CORS
 
 CORS is off by default: no `Access-Control-Allow-Origin` header, so a page on another origin cannot

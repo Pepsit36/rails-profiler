@@ -19,6 +19,10 @@ every commit of every tag interval is accounted for one way or the other.
 
 ## [Unreleased]
 
+### Security
+
+- **API writes**: a `POST`, `PUT`, `PATCH` or `DELETE` that carries an `Origin` header is now refused with a 403 unless that origin is the profiler's own or is listed by name in `cors_allowed_origins`. `"*"` and `Origin: null` no longer let a page on another site change `ENV` through `PUT /_profiler/api/env_vars`, and the check stays on with `api_forgery_protection = false`. Requests without an `Origin` are unchanged. A browser extension that writes from its own pages needs its `chrome-extension://<id>` origin listed in `cors_allowed_origins`.
+
 ## [0.47.2] - 2026-11-08
 
 <!-- stamped -->
