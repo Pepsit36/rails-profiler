@@ -25,12 +25,6 @@ module Profiler
   module Redaction
     MASK = "[FILTERED]"
 
-    # ENV names the Env views always mask while redact_sensitive_data is on, whatever
-    # config.env_allowlist says: KEY, SECRET, TOKEN, PASSWORD or PASSWD as a whole segment (the
-    # start, the end or between underscores, in any case), and DATABASE_URL, alone or as the end
-    # of a name. A segment, not any substring: KEYBOARD_LAYOUT and MONKEY_PATCH stay visible.
-    SECRET_ENV_NAME = /(?:\A|_)(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD)(?:\z|_)|(?:\A|_)DATABASE_URL\z/i
-
     # Matched by the filter on top of filter_parameters.
     ALWAYS_FILTERED_HEADERS = %w[authorization proxy-authorization cookie set-cookie].freeze
 
@@ -329,13 +323,7 @@ module Profiler
       end
 
       def env_visible?(name, listed = env_allowlist_matcher)
-        listed.call(name.to_s) && !(enabled? && (sensitive_key?(name) || secret_env_name?(name)))
-      end
-
-      # Whether an ENV name is one of SECRET_ENV_NAME's, which the Env views mask even when
-      # config.env_allowlist names it or is :all.
-      def secret_env_name?(name)
-        SECRET_ENV_NAME.match?(name.to_s)
+        listed.call(name.to_s) && !(enabled? && sensitive_key?(name))
       end
 
       # Whether +value+, stripped, is the mask: a value exported while masked,

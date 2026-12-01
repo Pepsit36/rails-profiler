@@ -14,8 +14,10 @@ module Profiler
       # reaches the overrides file nor ENV.
       before_action :require_write_mode, only: %i[update reset_override reset_all]
 
-      # Served in every mode: the values are masked by config.env_allowlist whatever the editor
-      # is. editor and writable tell the interface what a write would be accepted for.
+      # Served in :read and :write, with the values the masking lets through; refused in :off.
+      # editor and writable tell the interface what a write would be accepted for.
+      before_action :require_readable, only: :show
+
       def show
         variables = Profiler::Redaction.env_snapshot
         overrides = Profiler::Redaction.env_overrides(Profiler.env_override_store.all_overrides)
@@ -117,6 +119,12 @@ module Profiler
       end
 
       private
+
+      def require_readable
+        return unless (message = Profiler::EnvEditor.read_refusal)
+
+        render json: { error: message, editor: Profiler::EnvEditor.mode.to_s }, status: :forbidden
+      end
 
       def require_write_mode
         return unless (message = Profiler::EnvEditor.mode_refusal_message)

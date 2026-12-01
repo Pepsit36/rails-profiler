@@ -13,9 +13,11 @@ module Profiler
 
   class Configuration
     # Added to the application's own config.filter_parameters: the list of the
-    # Rails 7.1 application template, without :email.
+    # Rails 7.1 application template, without :email, plus :apikey and :database_url so that
+    # APIKEY and every DATABASE_URL name are masked in the Env views too. A bare KEY or a name
+    # like STRIPEKEY is not matched: a :key entry would also mask keyword and KEYBOARD_LAYOUT.
     DEFAULT_FILTER_PARAMETERS = %i[
-      passw secret token _key crypt salt certificate otp ssn cvv cvc
+      passw secret token _key crypt salt certificate otp ssn cvv cvc apikey database_url
     ].freeze
 
     # ENV variables whose values the profiler shows; every other one is listed
@@ -41,7 +43,7 @@ module Profiler
     # URL schemes the source links can use. Anything else is never turned into a link.
     EDITOR_URL_SCHEMES = %w[vscode idea cursor].freeze
 
-    attr_reader :alert_webhook_url, :env_editor
+    attr_reader :alert_webhook_url, :env_editor, :env_write_allowlist
 
     attr_accessor :storage_options, :collectors,
                   :slow_query_threshold, :max_queries_warning, :sql_backtrace,
@@ -61,7 +63,7 @@ module Profiler
                   :test_runner_max_output_bytes, :test_runner_max_active_runs,
                   :track_mailers, :capture_mail_body, :sanitize_mailer_recipients, :mailer_skip_actions,
                   :compress_bodies, :compress_body_threshold, :max_captured_body_bytes, :max_captured_log_bytes,
-                  :redact_sensitive_data, :filter_parameters, :env_allowlist, :env_write_allowlist,
+                  :redact_sensitive_data, :filter_parameters, :env_allowlist,
                   :name, :master_url, :self_url,
                   :cluster_heartbeat_interval, :cluster_offline_threshold,
                   :cluster_master, :cluster_secret, :cluster_require_secret,
@@ -250,6 +252,18 @@ module Profiler
       end
 
       @env_editor = mode
+    end
+
+    # nil (no limit), :all, or an Array of names (String or Symbol) and Regexps, as env_allowlist.
+    def env_write_allowlist=(value)
+      valid = value.nil? || value == :all ||
+              (value.is_a?(Array) && value.all? { |entry| entry.is_a?(String) || entry.is_a?(Symbol) || entry.is_a?(Regexp) })
+      unless valid
+        raise ArgumentError, "config.env_write_allowlist must be nil, :all, or an Array of Strings, Symbols " \
+                             "and Regexps, got #{value.inspect}"
+      end
+
+      @env_write_allowlist = value
     end
 
     def editor_url_scheme=(value)

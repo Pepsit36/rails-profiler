@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "redaction"
+require_relative "env_editor"
 
 module Profiler
   # What is the same for every request of a process, kept out of the profiles: the route table
@@ -60,8 +61,13 @@ module Profiler
           data["routes"] = with_route_table(routes)
         end
         if (env = data["env"]) && !key?(env, :variables)
-          variables = env_variables
-          data["env"] = merge(env, variables: variables, total: variables.size)
+          # With config.env_editor = :off the process shows no ENV value.
+          values = { variables: {}, total: 0, editor: "off" }
+          unless EnvEditor.off?
+            variables = env_variables
+            values = { variables: variables, total: variables.size }
+          end
+          data["env"] = merge(env, values)
         end
         profile
       rescue StandardError => e

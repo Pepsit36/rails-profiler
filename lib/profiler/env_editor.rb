@@ -6,7 +6,7 @@ require_relative "redaction"
 module Profiler
   # Whether the profiler may change an environment variable, asked by the env_vars controller and
   # by the four MCP tools that write (set, delete, reset, reset_all) before they touch the
-  # overrides file or ENV. Reading is never restricted here.
+  # overrides file or ENV. :off also closes every read of ENV values (read_refusal).
   #
   # config.env_editor says whether anything may be written: :off and :read refuse every write.
   # config.env_write_allowlist then narrows the names, with the syntax of config.env_allowlist.
@@ -16,10 +16,25 @@ module Profiler
 
     module_function
 
-    # The mode as a Symbol, :write when the setting holds anything else (Configuration refuses it).
+    # The mode as a Symbol, :off when the setting holds anything else (Configuration refuses it,
+    # so this only happens when the instance variable was set around the setter): a guard that
+    # cannot read its setting closes instead of opening.
     def mode
       value = Profiler.configuration.env_editor
-      MODES.include?(value) ? value : :write
+      MODES.include?(value) ? value : :off
+    end
+
+    # Whether the editor is off: no write is accepted and no ENV value is shown or collected.
+    def off?
+      mode == :off
+    end
+
+    # Why ENV is not shown, or nil. :read and :write show the values the masking lets through.
+    def read_refusal
+      return nil unless off?
+
+      "the environment editor is off (config.env_editor = :off); set config.env_editor = :read " \
+        "or :write to show environment variables"
     end
 
     def write_mode?
@@ -28,7 +43,7 @@ module Profiler
 
     # Whether the names are limited by config.env_write_allowlist.
     def restricted?
-      !Profiler.configuration.env_write_allowlist.nil?
+      ![nil, :all].include?(Profiler.configuration.env_write_allowlist)
     end
 
     # Why a write to key is refused by the mode or the allow list, or nil. The same text serves

@@ -4,12 +4,18 @@ require "mcp"
 require_relative "../slave_support"
 require_relative "../../env_override_store"
 require_relative "../../redaction"
+require_relative "../../env_editor"
 
 module Profiler
   module MCP
     module Tools
       class ListEnvVars
         def self.call(params)
+          # config.env_editor = :off shows no value, here or on a slave: checked before anything is read.
+          if (message = Profiler::EnvEditor.read_refusal)
+            return ::MCP::Tool::Response.new([{ type: "text", text: "Error: #{message}." }], error: true)
+          end
+
           if (proxy = MCP::SlaveSupport.with_slave_proxy(params))
             data = proxy.get_json("/_profiler/api/env_vars",
               include_all: params["include_all"], filter: params["filter"])
