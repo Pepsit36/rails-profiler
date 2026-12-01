@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { findMetric, readMetric } from './metrics'
-import { Pin } from './model'
+import { FILTERED_MASK, Pin, containsMask } from './model'
 import { PinsBoundary, usePinsContext } from './PinsContext'
-import { EnvVars, FILTERED_MASK } from './useEnvVars'
+import { EnvVars } from './useEnvVars'
 
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
@@ -36,20 +36,30 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const valueButton = useRef<HTMLButtonElement>(null)
+  // Where the focus goes once the chip has re-rendered (a disabled or removed control drops it).
+  const wantFocus = useRef<'input' | 'value' | null>(null)
 
   useEffect(() => {
     if (editing) input.current?.focus()
   }, [editing])
 
+  useEffect(() => {
+    if (busy || !wantFocus.current) return
+    const target = wantFocus.current === 'input' ? input.current : valueButton.current
+    wantFocus.current = null
+    target?.focus()
+  })
+
   const loaded = env.status === 'ready' || Object.keys(env.variables).length > 0
   const defined = Object.prototype.hasOwnProperty.call(env.variables, name)
   const value = defined ? env.variables[name] : undefined
-  const masked = value === FILTERED_MASK
+  const masked = value !== undefined && containsMask(value)
   const overridden = Object.prototype.hasOwnProperty.call(env.overrides, name)
   const writeMode = env.editor === 'write'
   const writable = writeMode && env.writable.includes(name)
-  const editable = loaded && defined && !masked && writable
-  const resettable = overridden && writable
+  const editable = loaded && defined && !masked && writable && !env.stale
+  const resettable = overridden && writable && !env.stale
 
   const apply = async (next: string) => {
     setBusy(true)
@@ -57,8 +67,10 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
     try {
       await env.update(name, next)
       setEditing(false)
+      wantFocus.current = 'value'
     } catch (e) {
       setError((e as Error).message)
+      wantFocus.current = editing ? 'input' : 'value'
     } finally {
       setBusy(false)
     }
@@ -68,6 +80,10 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
     if (busy) return
     // An empty value would delete the variable on the server. The chip does not offer that:
     // the Env tab of the dashboard does, with its own confirmation.
+    if (containsMask(draft)) {
+      setError('A value containing [FILTERED] cannot be sent')
+      return
+    }
     if (draft === '') {
       setError('Empty value refused here (it would delete the variable)')
       return
@@ -88,8 +104,16 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
       e.preventDefault()
       setEditing(false)
       setError(null)
+      wantFocus.current = 'value'
     }
   }
+
+  // The field sits next to a link in some hosts: a middle click, a press or a drag that starts
+  // in it must stay in it.
+  const keep = (e: Event) => e.stopPropagation()
+  const swallow = (e: Event) => { e.preventDefault(); e.stopPropagation() }
+  // Lowercase on purpose, see the filter of the Env panel.
+  const pointerDown = { onpointerdown: keep } as Record<string, unknown>
 
   const reset = async () => {
     setBusy(true)
@@ -98,6 +122,7 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
       await env.reset(name)
     } catch (e) {
       setError((e as Error).message)
+      wantFocus.current = 'value'
     } finally {
       setBusy(false)
     }
@@ -106,7 +131,8 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
   let title = name
   if (!loaded) title = env.status === 'error' ? `${name}: could not be loaded` : `${name}: loading`
   else if (!defined) title = `${name}: not set`
-  else if (masked) title = `${name}: hidden, cannot be edited`
+  else if (masked) title = `${name}: ${value === FILTERED_MASK ? 'hidden' : 'partly hidden'}, cannot be edited`
+  else if (env.stale) title = `${name}: may be out of date, refresh failed`
   else if (writeMode && !writable) title = `${name}: read only, not in env_write_allowlist`
   else if (!writeMode) title = `${name}: read only`
 
@@ -122,23 +148,29 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
         class="profiler-pin-input"
         type="text"
         value={draft}
-        disabled={busy}
+        readOnly={busy}
         aria-label={`New value of ${name}`}
         onInput={e => setDraft((e.target as HTMLInputElement).value)}
         onKeyDown={onKeyDown}
-        onBlur={() => { if (!busy) { setEditing(false) } }}
+        onAuxClick={swallow}
+        onMouseDown={keep}
+        {...pointerDown}
+        onDragStart={swallow}
+        onBlur={() => { if (!busy) { setEditing(false); setError(null) } }}
       />
     )
   } else if (editable && isBoolean(value!)) {
     body = (
       <button
+        ref={valueButton}
         type="button"
         role="switch"
         aria-checked={value === 'true'}
+        aria-disabled={busy ? 'true' : undefined}
         aria-label={`${name}`}
         class={`profiler-pin-switch${value === 'true' ? ' is-on' : ''}`}
-        disabled={busy}
-        onClick={() => apply(value === 'true' ? 'false' : 'true')}
+        onClick={() => { if (!busy) apply(value === 'true' ? 'false' : 'true') }}
+        onBlur={() => { if (!busy) setError(null) }}
       >
         <span class="profiler-pin-switch-knob" aria-hidden="true" />
         <span class="profiler-pin-value">{value}</span>
@@ -147,24 +179,31 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
   } else if (editable) {
     body = (
       <button
+        ref={valueButton}
         type="button"
         class="profiler-pin-value profiler-pin-edit"
         title="Edit the value"
         aria-label={`Edit ${name}`}
         onClick={() => { setDraft(value!); setError(null); setEditing(true) }}
+        onBlur={() => { if (!busy) setError(null) }}
       >
         {value === '' ? '(empty)' : value}
       </button>
     )
   } else {
-    body = <span class="profiler-pin-value">{masked ? FILTERED_MASK : value === '' ? '(empty)' : value}</span>
+    body = <span class="profiler-pin-value">{value === '' ? '(empty)' : value}</span>
   }
 
   const absent = loaded && !defined
   return (
-    <span class={`profiler-pin profiler-pin--env${absent ? ' is-absent' : ''}${overridden ? ' is-overridden' : ''}${error ? ' has-error' : ''}`} title={title}>
+    <span class={`profiler-pin profiler-pin--env${absent ? ' is-absent' : ''}${overridden ? ' is-overridden' : ''}${error ? ' has-error' : ''}${env.stale ? ' is-stale' : ''}`} title={title}>
       <span class="profiler-pin-label">{name}</span>
       {body}
+      {env.stale && loaded && (
+        <button type="button" class="profiler-pin-refresh" aria-label={`Refresh ${name}`} title="Out of date, read it again" onClick={() => { env.refresh() }}>
+          <span aria-hidden="true">⟳</span>
+        </button>
+      )}
       {overridden && <span class="profiler-pin-badge">overridden</span>}
       {resettable && !editing && (
         <button type="button" class="profiler-pin-reset" aria-label={`Reset ${name} to its original value`} title="Reset to the original value" disabled={busy} onClick={reset}>

@@ -75,18 +75,39 @@ export function createPinStore(adapter: PinAdapter): PinStore {
   let pins: Pin[] = []
   let touched = false
   let destroyed = false
+  // An asynchronous load has not answered yet: nothing is saved until it has, or the stored
+  // list would be overwritten by the few pins touched meanwhile.
+  let loading = false
+  const removedWhileLoading = new Set<string>()
+  // One save at a time; changes made while one is in flight are saved afterwards, last state wins.
+  let saving = false
+  let dirty = false
   const listeners = new Set<() => void>()
   let unsubscribe: (() => void) | void
 
   const emit = () => listeners.forEach(listener => listener())
 
   const persist = () => {
+    if (loading || saving) {
+      dirty = true
+      return
+    }
+    dirty = false
+    const done = () => {
+      saving = false
+      if (dirty && !destroyed) persist()
+    }
+    saving = true
     try {
       const result = adapter.save(pins)
-      if (result && typeof (result as Promise<void>).catch === 'function') (result as Promise<void>).catch(() => {})
+      if (result && typeof (result as Promise<void>).then === 'function') {
+        (result as Promise<void>).then(done, done)
+        return
+      }
     } catch {
       // The pins stay in memory.
     }
+    done()
   }
 
   const replace = (next: Pin[]) => {
@@ -95,16 +116,27 @@ export function createPinStore(adapter: PinAdapter): PinStore {
   }
 
   const loaded = (result: unknown) => {
+    loading = false
     if (destroyed) return
-    const fromAdapter = sanitizePins(result)
-    // A pin added before an asynchronous load answered is kept after the stored ones.
+    // A pin added before an asynchronous load answered is kept after the stored ones, and one
+    // removed meanwhile does not come back with them.
+    const fromAdapter = sanitizePins(result).filter(pin => !removedWhileLoading.has(pinKey(pin)))
     replace(touched ? [...fromAdapter, ...pins] : fromAdapter)
+    removedWhileLoading.clear()
+    if (touched) persist()
+  }
+
+  const loadFailed = () => {
+    loading = false
+    removedWhileLoading.clear()
+    if (!destroyed && touched) persist()
   }
 
   try {
     const result = adapter.load()
     if (result && typeof (result as Promise<Pin[]>).then === 'function') {
-      (result as Promise<Pin[]>).then(loaded, () => {})
+      loading = true
+      ;(result as Promise<Pin[]>).then(loaded, loadFailed)
     } else {
       pins = sanitizePins(result)
     }
@@ -135,6 +167,7 @@ export function createPinStore(adapter: PinAdapter): PinStore {
     remove(pin) {
       if (!has(pin)) return
       touched = true
+      if (loading) removedWhileLoading.add(pinKey(pin))
       pins = pins.filter(p => pinKey(p) !== pinKey(pin))
       persist()
       emit()

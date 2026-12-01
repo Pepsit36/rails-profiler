@@ -52,7 +52,7 @@ function Inner({ profile, children }: { profile: Profile; children: ComponentChi
 
   const profileEditor = (profile.collectors_data?.['env'] as { editor?: string } | undefined)?.editor
   const wanted = pins.some(pin => pin.kind === 'env')
-  const env = useEnvVars(profileEditor, wanted)
+  const env = useEnvVars(profileEditor, wanted, profile.token)
 
   const enabled = env.status !== 'off'
   const value = useMemo<PinsContextValue>(

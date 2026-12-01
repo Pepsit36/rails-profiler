@@ -433,6 +433,7 @@ a.profiler-toolbar-item {
 
   &.is-overridden { border-color: var(--profiler-border-accent); }
   &.has-error { border-color: var(--profiler-error); }
+  &.is-stale { border-style: dashed; border-color: var(--profiler-error); }
 }
 
 .profiler-pin-label {
@@ -456,6 +457,7 @@ a.profiler-toolbar-item {
 .profiler-pin-switch,
 .profiler-pin-remove,
 .profiler-pin-reset,
+.profiler-pin-refresh,
 .profiler-pin-button {
   appearance: none;
   background: transparent;
@@ -532,7 +534,8 @@ a.profiler-toolbar-item {
 }
 
 .profiler-pin-remove,
-.profiler-pin-reset {
+.profiler-pin-reset,
+.profiler-pin-refresh {
   display: inline-flex;
   align-items: center;
   justify-content: center;

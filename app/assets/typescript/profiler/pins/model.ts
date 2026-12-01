@@ -36,3 +36,12 @@ export function sanitizePins(raw: unknown): Pin[] {
   }
   return pins
 }
+
+// The value the profiler shows in place of a hidden one (Profiler::Redaction::MASK). A value
+// that merely contains it (a URL with a hidden password, say) is hidden in part: it is shown as
+// it comes, never edited from a chip and never sent back.
+export const FILTERED_MASK = '[FILTERED]'
+
+export function containsMask(value: string): boolean {
+  return value.includes(FILTERED_MASK)
+}

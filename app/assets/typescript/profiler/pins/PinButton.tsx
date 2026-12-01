@@ -28,10 +28,15 @@ function PinButtonInner({ pin, label }: Props) {
   const full = !pinned && pins.length >= MAX_PINS
 
   // The button sits inside the anchor of a toolbar item: the click must not follow the link.
-  const onClick = (e: Event) => {
+  const swallow = (e: Event) => {
     e.preventDefault()
     e.stopPropagation()
-    store.toggle(pin)
+  }
+  // A disabled button inside a link can still let the click through, so the full state is
+  // aria-disabled, out of the tab order, and the click is swallowed.
+  const onClick = (e: Event) => {
+    swallow(e)
+    if (!full) store.toggle(pin)
   }
 
   return (
@@ -41,8 +46,10 @@ function PinButtonInner({ pin, label }: Props) {
       aria-pressed={pinned}
       aria-label={`${pinned ? 'Unpin' : 'Pin'} ${label}`}
       title={full ? `At most ${MAX_PINS} pins` : `${pinned ? 'Unpin' : 'Pin'} ${label}`}
-      disabled={full}
+      aria-disabled={full ? 'true' : undefined}
+      tabIndex={full ? -1 : undefined}
       onClick={onClick}
+      onAuxClick={swallow}
     >
       <PinIcon filled={pinned} />
     </button>

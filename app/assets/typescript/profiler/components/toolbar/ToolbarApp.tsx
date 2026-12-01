@@ -302,7 +302,7 @@ function ToolbarItems({ profile, token }: Props) {
       {envData && envData.total > 0 && (
         <ToolbarItem
           href={`/_profiler/profiles/${token}?tab=env`}
-          onOpen={env?.refresh ? () => { env.refresh() } : undefined}
+          onOpen={env?.ensure ? () => { env.ensure() } : undefined}
           panel={<EnvPanel envData={envData} />}
         >
           <span class="profiler-text--muted profiler-text--xs">ENV</span>

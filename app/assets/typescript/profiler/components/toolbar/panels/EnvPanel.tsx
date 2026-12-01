@@ -13,6 +13,10 @@ export const ENV_PANEL_ROWS = 50
 // Whatever happens in the filter field or on a pin icon stays there: this panel is inside the
 // anchor of the toolbar item, and a click or a key must not follow the link or reach the page.
 const keep = (e: Event) => e.stopPropagation()
+// Spread in lowercase: jsdom has no onPointerDown property, so Preact would bind the wrong name
+// there (the types only know the camel case).
+const pointerDown = { onpointerdown: keep } as Record<string, unknown>
+const swallow = (e: Event) => { e.preventDefault(); e.stopPropagation() }
 
 function VariableList() {
   const { enabled, env } = usePinsContext()
@@ -33,7 +37,11 @@ function VariableList() {
         aria-label="Filter variables by name"
         value={filter}
         onInput={e => setFilter((e.target as HTMLInputElement).value)}
-        onClick={e => { e.preventDefault(); e.stopPropagation() }}
+        onClick={swallow}
+        onAuxClick={swallow}
+        onMouseDown={keep}
+        {...pointerDown}
+        onDragStart={swallow}
         onKeyDown={keep}
         onKeyUp={keep}
       />
