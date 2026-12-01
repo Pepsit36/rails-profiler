@@ -19,6 +19,16 @@ every commit of every tag interval is accounted for one way or the other.
 
 ## [Unreleased]
 
+### Added
+
+- **Env editor**: `config.env_editor` (`:write` by default, `:read` or `:off`) refuses every change to `ENV` from the dashboard API and from the local MCP tools `set_env_var`, `delete_env_var`, `reset_env_var` and `reset_all_env_vars` with a 403 (an error response for the tools) before the overrides file or `ENV` is touched. An invalid value raises an `ArgumentError` that lists the permitted ones. Overrides already persisted are still applied at boot.
+- **Env editor**: `config.env_write_allowlist` (`nil` by default, so no change) limits writes, deletions and resets to listed names and Regexps, with the syntax of `config.env_allowlist`. `reset_all` then resets only the listed variables and reports the others as `skipped`.
+- **API**: `GET /_profiler/api/env_vars` now also returns `editor` and `writable`, for the toolbar and the dashboard to hide or disable editing; `variables` keeps its shape. Writes refused by the mode or the list answer 403 `{ error, editor }`, described in `swagger/`.
+
+### Security
+
+- **Env masking**: a variable named `KEY`, `SECRET`, `TOKEN`, `PASSWORD` or `PASSWD` as a segment, or `DATABASE_URL` (also as a `*_DATABASE_URL` suffix), is always masked in the Env views, the API and the MCP tools, even with `config.env_allowlist = :all` or a list that names it, while `config.redact_sensitive_data` is on.
+
 ## [0.47.3] - 2026-12-01
 
 <!-- stamped -->
