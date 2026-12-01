@@ -19,6 +19,10 @@ every commit of every tag interval is accounted for one way or the other.
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-01
+
+<!-- stamped -->
+
 ### Added
 
 - **Env editor**: `config.env_editor` (`:write` by default, so nothing changes; `:read` or `:off`) refuses every change to `ENV` from the dashboard API and from the local MCP tools `set_env_var`, `delete_env_var`, `reset_env_var` and `reset_all_env_vars` with a 403 (an error response for the tools) before the overrides file or `ENV` is touched. An invalid value raises an `ArgumentError` that lists the permitted ones, and a value the code cannot read is treated as `:off`. Overrides already persisted are still applied at boot, before each job and before each console expression, also in `:read` and `:off`.
