@@ -398,3 +398,217 @@ a.profiler-toolbar-item {
 
   &::before { opacity: 0; }
 }
+
+// ============================================================================
+// PINS: chips of pinned values, next to the items (never inside a hover panel)
+// ============================================================================
+
+.profiler-pinbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  margin-left: 4px;
+  border-left: 1px solid var(--profiler-border-strong);
+  border-right: 1px solid var(--profiler-border);
+}
+
+.profiler-pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 8px;
+  max-width: 280px;
+  white-space: nowrap;
+  color: var(--profiler-text);
+  background: var(--profiler-bg-lighter);
+  border: 1px solid var(--profiler-border);
+  border-radius: var(--profiler-radius-full);
+
+  &.is-absent {
+    opacity: 0.55;
+    .profiler-pin-value { font-style: italic; color: var(--profiler-text-muted); }
+  }
+
+  &.is-overridden { border-color: var(--profiler-border-accent); }
+  &.has-error { border-color: var(--profiler-error); }
+}
+
+.profiler-pin-label {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--profiler-text-muted);
+  font-size: 10px;
+}
+
+.profiler-pin-value {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.profiler-pin-edit,
+.profiler-pin-switch,
+.profiler-pin-remove,
+.profiler-pin-reset,
+.profiler-pin-button {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--profiler-accent);
+    outline-offset: 1px;
+  }
+
+  &:disabled { cursor: not-allowed; opacity: 0.5; }
+}
+
+.profiler-pin-edit {
+  border-bottom: 1px dashed var(--profiler-border-strong);
+  &:hover { color: var(--profiler-accent); }
+}
+
+.profiler-pin-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.profiler-pin-switch-knob {
+  position: relative;
+  width: 22px;
+  height: 12px;
+  border-radius: var(--profiler-radius-full);
+  background: var(--profiler-border-strong);
+  transition: background var(--profiler-transition-fast);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--profiler-text);
+    transition: transform var(--profiler-transition-fast);
+  }
+}
+
+.profiler-pin-switch.is-on .profiler-pin-switch-knob {
+  background: var(--profiler-success);
+  &::after { transform: translateX(10px); }
+}
+
+.profiler-pin-input {
+  width: 120px;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--profiler-text);
+  background: var(--profiler-bg-elevated);
+  border: 1px solid var(--profiler-accent);
+  border-radius: var(--profiler-radius-sm);
+
+  &:focus-visible { outline: 2px solid var(--profiler-accent); outline-offset: 1px; }
+}
+
+.profiler-pin-badge {
+  color: var(--profiler-accent);
+  background: var(--profiler-accent-bg);
+  border-radius: var(--profiler-radius-sm);
+  padding: 0 4px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.profiler-pin-remove,
+.profiler-pin-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--profiler-text-muted);
+  line-height: 1;
+
+  &:hover { color: var(--profiler-text); background: var(--profiler-border); }
+}
+
+.profiler-pin-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  margin-top: 2px;
+  padding: 2px 6px;
+  max-width: 280px;
+  white-space: normal;
+  font-size: 10px;
+  color: var(--profiler-error);
+  background: var(--profiler-bg-elevated);
+  border: 1px solid var(--profiler-error);
+  border-radius: var(--profiler-radius-sm);
+  box-shadow: var(--profiler-shadow-sm);
+}
+
+// Pin icon of a hover panel row, and the filter of the Env panel
+.profiler-pin-row {
+  align-items: center;
+}
+
+.profiler-pin-button {
+  display: inline-flex;
+  margin-left: auto;
+  padding: 2px;
+  color: var(--profiler-text-muted);
+  border-radius: var(--profiler-radius-sm);
+  flex-shrink: 0;
+
+  &:hover { color: var(--profiler-accent); }
+  &.is-pinned { color: var(--profiler-accent); }
+}
+
+.profiler-pin-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
+.profiler-pin-envvalue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--profiler-font-mono, monospace);
+  font-size: 10px;
+}
+
+.profiler-pin-filter {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0 6px;
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--profiler-text);
+  background: var(--profiler-bg-elevated);
+  border: 1px solid var(--profiler-border-strong);
+  border-radius: var(--profiler-radius-sm);
+
+  &:focus-visible { outline: 2px solid var(--profiler-accent); outline-offset: 1px; }
+}
+
+.profiler-pin-note {
+  padding: 4px 0;
+  font-size: 10px;
+  color: var(--profiler-text-muted);
+}
