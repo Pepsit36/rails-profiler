@@ -546,6 +546,10 @@ expression or a test keeps the `ENV` of the process it ran in; the tab shows it 
 console expressions, not for tests (see [Test Profiles](#test-profiles)). To change variables,
 use the [Env section](#env-section).
 
+A variable named `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PASSWD` (as a segment of its name) or
+`DATABASE_URL` is `[FILTERED]` even when `config.env_allowlist` lists it, see
+[Sensitive data](security.md#sensitive-data).
+
 ---
 
 ### Exception tab
@@ -727,6 +731,10 @@ values, and changes it:
 Values outside `config.env_allowlist`, and values whose name matches the filter of sensitive
 data, are `[FILTERED]`, as in the [Env tab](#env-tab). Changes are saved as overrides under
 `tmp_path` and applied again at boot, before each job and before each console expression, with the
-rules of [Environment variable overrides](usage.md#environment-variable-overrides). The MCP tools
+rules of [Environment variable overrides](usage.md#environment-variable-overrides). With
+`config.env_editor = :read` or `:off`, or for a variable that `config.env_write_allowlist` does not
+list, the server answers a change with a 403 and leaves `ENV` and the overrides as they were, see
+[Environment editor](security.md#environment-editor); `GET /_profiler/api/env_vars` carries `editor`
+and `writable` for that. The MCP tools
 `list_env_vars`, `set_env_var`, `delete_env_var`, `reset_env_var` and `reset_all_env_vars` do the
 same.

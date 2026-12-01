@@ -182,6 +182,47 @@ restricted to its own extension on Firefox. To change the list, set `config.fram
 `["'self'", "http:", "https:"]`, which lets any website frame the profiler.
 
 
+## Environment editor
+
+Two settings limit what the profiler may change in `ENV`. They are read at each request, and they
+apply to the dashboard API (`PATCH /_profiler/api/env_vars`, `DELETE .../reset` and
+`.../reset_all`) and to the MCP tools `set_env_var`, `delete_env_var`, `reset_env_var` and
+`reset_all_env_vars` run inside the application, before the overrides file or `ENV` is touched. A
+tool run against a slave is checked here first, then by the slave with its own configuration.
+
+| `config.env_editor` | What it does |
+|---------------------|--------------|
+| `:write` (default) | Writes are accepted, as before the setting existed |
+| `:read` | Every write is refused: 403 `{ "error": "...", "editor": "read" }` from the API, an error response from the MCP tools. `GET /_profiler/api/env_vars` still answers, with the values masked as usual |
+| `:off` | Same refusals, `editor` is `"off"`. The `GET` is still served too (the Env tab and the profiles show the same masked values), and the interface hides the editing area |
+
+Any other value raises an `ArgumentError` that lists the three. A String (`"read"`) is accepted.
+
+`config.env_write_allowlist` is `nil` by default: any variable is writable, subject to the key
+policy. Set it to a list of names and Regexps, with the syntax of `config.env_allowlist`, and a
+write, a deletion or a reset of any other variable is refused with a 403 whose `error` names the
+variable and `config.env_write_allowlist`. It never restricts reading. The checks run in this
+order: the mode, the list, then the key policy (a listed `DATABASE_URL` is still refused, 422).
+
+`reset_all` with a list resets only the overrides of listed variables and leaves the others in
+place: the API answers `{ "reset": true, "skipped": ["NAME"] }` and the MCP tool names them. It is
+not refused as a whole, so the edits the list allowed can still be undone, and it never resets a
+variable the list forbids writing.
+
+`GET /_profiler/api/env_vars` adds `editor` (the mode) and `writable` (those of the returned
+variables that a write would be accepted for: empty unless the mode is `:write`, the listed names
+only, and without the protected ones). `variables` keeps its shape.
+
+These checks work together with the others: `config.mcp_read_only` removes the write tools from
+the MCP server whatever `env_editor` says, `authorization_mode` and the `Origin` check still decide
+who reaches the API at all. A masked value is still refused as a new value, and writing a new value
+into a masked variable is still allowed.
+
+Overrides already persisted in `env_overrides.json` are not touched by `env_editor`: at boot, before
+each job and before each console evaluation they are applied under the rules of
+[Environment variable overrides](usage.md#environment-variable-overrides), in `:read` and `:off`
+too. `:read` and `:off` stop new writes, not the replay of the ones already saved.
+
 ## Replaying a request
 
 `config.replay_enabled` is `false` by default: a replay sends a real request, side effects included
@@ -262,6 +303,15 @@ therefore not masked. Any other object (an Active Record model passed to a job o
 is stored through its `inspect`: Active Record masks attributes there with its
 `filter_attributes`, which follow your application's `config.filter_parameters` only, not the
 profiler's own list.
+
+A variable whose name holds `KEY`, `SECRET`, `TOKEN`, `PASSWORD` or `PASSWD` as a whole segment (at
+the start, at the end or between underscores, in any case: `KEY`, `API_KEY`, `SECRET_KEY_BASE`,
+`GITHUB_TOKEN`, `DB_PASSWORD`), or that is `DATABASE_URL` or ends in `_DATABASE_URL`, is always masked
+in the `ENV` views of the profiler, even when `config.env_allowlist` names it or is `:all`
+(`Profiler::Redaction::SECRET_ENV_NAME`). A segment, not any substring: `KEYBOARD_LAYOUT`,
+`MONKEY_PATCH` and `TOKENIZER_MODE` stay visible when they are allowed. This holds while
+`config.redact_sensitive_data` is on; with it off, nothing is masked beyond `config.env_allowlist`.
+It does not change `DEFAULT_FILTER_PARAMETERS`, which also filters request parameters.
 
 A masked `ENV` value exported from the Env tab is exported as `[FILTERED]`. The import skips such
 lines, and the server refuses `[FILTERED]` as a value (422 from `/_profiler/api/env_vars`, an

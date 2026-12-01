@@ -747,6 +747,14 @@ List environment variables. By default shows only active overrides.
 
 Set an environment variable and persist the override across app restarts.
 
+The four tools that write, `set_env_var`, `delete_env_var`, `reset_env_var` and
+`reset_all_env_vars`, also answer to `config.env_editor` and `config.env_write_allowlist` (see
+[Environment editor](security.md#environment-editor)). With `:read` or `:off`, or for a variable
+the list does not name, they return an error response (`error: true`) naming the setting, for
+example `Error: the environment editor is read (config.env_editor = :read); ...; FOO was left
+unchanged.`, before touching the overrides file or `ENV`. Against a slave, the local setting is
+checked first and the slave then applies its own. This comes on top of `config.mcp_read_only`.
+
 The override reaches the processes started by `run_tests`, except for variables that make them load
 or run other code (`RUBYOPT`, `SPEC_OPTS`, `BUNDLE_*`, `PATH`, `BASH_ENV`...): those processes keep
 the value from the shell that started Rails. The full list is in [Tests](testing.md#test-runner).
@@ -792,6 +800,8 @@ Restore a single overridden environment variable to its original value.
 ### `reset_all_env_vars`
 
 Restore all overridden environment variables to their original values. Takes no parameter other than `slave`.
+With `config.env_write_allowlist`, only the listed variables are restored and the answer names the
+others, which keep their override. Refused with `:read` and `:off`.
 
 ---
 

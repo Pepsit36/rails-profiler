@@ -111,6 +111,11 @@ Profiler.configure do |config|
   config.filter_parameters += [:iban]       # added to Rails' config.filter_parameters
   config.env_allowlist += %w[APP_VERSION]   # ENV variables whose values are shown
 
+  # Who may change ENV from the Env tab, the dashboard and the MCP env tools (docs/security.md#environment-editor).
+  config.env_editor = :write                # :write (default), :read (no write accepted) or :off
+  config.env_write_allowlist = nil          # nil: any variable the key policy accepts; or names and Regexps,
+                                            # e.g. %w[FEATURE_NEW_DASHBOARD] + [/\AFEATURE_/]
+
   # Outbound HTTP (Net::HTTP, so Faraday, RestClient, HTTParty...)
   config.track_http = true
   config.slow_http_threshold = 500  # ms
