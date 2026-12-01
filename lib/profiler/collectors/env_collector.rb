@@ -42,7 +42,10 @@ module Profiler
         end
       end
 
+      # With config.env_editor = :off neither a name nor a count of variables is given.
       def toolbar_summary
+        return { text: "disabled", color: "gray" } if Profiler::EnvEditor.off?
+
         { text: "#{ENV.size} vars", color: "gray" }
       end
     end

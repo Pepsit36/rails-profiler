@@ -14,6 +14,7 @@ module Profiler
           return render json: { error: "Test profile not found" }, status: :not_found
         end
 
+        Profiler::ProcessSnapshot.hide_env(profile)
         render json: profile.to_h(decode_bodies: true)
       end
 
