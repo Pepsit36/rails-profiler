@@ -2,6 +2,7 @@
 
 require "mcp"
 require_relative "../slave_support"
+require_relative "../../env_editor"
 
 require "uri"
 
@@ -13,6 +14,9 @@ module Profiler
           key = params["key"].to_s.strip
 
           return [{ type: "text", text: "Error: key cannot be blank." }] if key.empty?
+          if (message = Profiler::EnvEditor.refusal_message(key))
+            return ::MCP::Tool::Response.new([{ type: "text", text: "Error: #{message}." }], error: true)
+          end
 
           if (proxy = MCP::SlaveSupport.with_slave_proxy(params))
             data = proxy.delete_json("/_profiler/api/env_vars/reset?key=#{URI.encode_www_form_component(key)}")
