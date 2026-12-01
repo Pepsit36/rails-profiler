@@ -147,8 +147,9 @@ failed.
 ![Mailers panel](screenshots/toolbar-panel-mailer.png)
 
 **Environment**: the number of `ENV` variables, a filter by name, the first 50 matching variables
-(then "N more, refine the filter") and a pin icon per variable. The list is loaded when the panel
-opens. The Env tab of the dashboard stays one click away: the item is a link to it.
+(then "N more, refine the filter") and a pin icon per variable. The list is read when the panel
+opens, at most once every 10 seconds however often the pointer enters it; without an `ENV` pin,
+that opening is the only thing that asks for the variables. The Env tab of the dashboard stays one click away: the item is a link to it.
 
 ![Environment panel](screenshots/toolbar-panel-env.png)
 
@@ -165,7 +166,11 @@ A pin keeps a value in view in the bar, after the items, in a zone of its own. T
 
 Gestures: the pin icon pins, then unpins (it is filled while pinned); the cross of a chip removes
 it. Pins are kept in order of addition, without duplicate, 24 at most. The icons and the filter
-field of the panels do not follow the link of the item.
+field of the panels do not follow the link of the item: clicks, middle clicks, presses and drags
+that start there are stopped. At the 24 pins limit the pin icons of the unpinned values are
+`aria-disabled` and swallow the click. Known limit: the hover panels open with the pointer only, so
+the icons in them cannot be reached with the keyboard; the chips themselves, outside any panel,
+can (Tab, Enter, Escape).
 
 Environment pins, by `config.env_editor`:
 
@@ -181,10 +186,17 @@ else is read as a boolean: `True` and `1` stay text). The chip shows the value a
 answer, so a refusal (403, 422, network) leaves the previous value and shows a short message. An
 empty value is refused in the chip because the API would delete the variable; delete from the Env
 tab. A variable overridden by the profiler carries an "overridden" mark and a button that restores
-its original value. A hidden value (`[FILTERED]`) is shown as is and cannot be edited, a name
+its original value. A hidden value (`[FILTERED]`), or any value that contains that text, is shown as
+it comes and cannot be edited, and a draft that contains it is never sent. A name
 outside the allowlist is read only, and a name missing from the environment shows "not set", greyed.
 The values are read when the toolbar mounts, after each edit or reset and when the window regains
-focus, never by polling. With a cluster node selected, the values read and written are those of that
+focus, never by polling. When a read fails after a successful write (or at any later time), the chip
+keeps the value it has, gets a dashed border and a "may be out of date" tooltip, and offers neither
+edit nor reset until a read succeeds: the refresh button of the chip or the next focus of the window
+reads again. After a refusal the focus returns to the field, and the message goes away when the field
+loses it; Escape and an applied Enter return the focus to the value. A 403 only means `:off` when its
+body says `"editor": "off"`; any other refusal is an error, and the answer is asked again later. What
+`:off` taught stays until the displayed profile changes. With a cluster node selected, the values read and written are those of that
 node.
 
 Storage: the pins are in the `localStorage` of the page under `profiler-pins:v1`
@@ -193,7 +205,8 @@ another version reads as no pins; when `localStorage` is unavailable the pins li
 the page unloads. An extension can store them elsewhere: before the toolbar mounts, set
 `window.__PROFILER_PIN_ADAPTER__ = { load, save, subscribe? }`. `load()` returns the list of pins
 (`{ kind: "env", name }` or `{ kind: "metric", id }`) or a promise of it, `save(pins)` receives the
-whole list, `subscribe(callback)` may call `callback(pins)` when another context changes it and
+whole list (one `save` at a time, the last state wins; nothing is saved while an asynchronous `load`
+is pending, and a pin removed meanwhile does not come back with it), `subscribe(callback)` may call `callback(pins)` when another context changes it and
 return a function that stops it. An object without `load` and `save` is ignored. A defect in the
 pins hides them without affecting the rest of the bar.
 
