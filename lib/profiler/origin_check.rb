@@ -10,19 +10,26 @@ module Profiler
   #
   # The wildcard "*" never matches here: it opens CORS reads, not a write, and the Origin "null"
   # (a sandboxed frame, a file page) is always refused.
+  #
+  # With extensions: true, the browser extension schemes also pass, as in the default
+  # frame_ancestors: the DevTools panel writes (replay, clear) from a chrome-extension:// or
+  # moz-extension:// page. The scheme is compared exactly, in lowercase, against a bare origin.
   module OriginCheck
+    EXTENSION_ORIGIN = %r{\A(?:chrome|moz)-extension://[^/@\s]+\z}
+
     class << self
       # Returns nil when the request may proceed, otherwise a sentence naming the Origin.
-      def denial(request, config = Profiler.configuration)
+      def denial(request, config = Profiler.configuration, extensions: false)
         origin = request.get_header("HTTP_ORIGIN")
-        return nil if origin.nil? || origin.empty? || allowed?(origin, request, config)
+        return nil if origin.nil? || origin.empty? || allowed?(origin, request, config, extensions: extensions)
 
         "Cross-origin request refused: Origin #{origin} is not allowed"
       end
 
-      def allowed?(origin, request, config = Profiler.configuration)
+      def allowed?(origin, request, config = Profiler.configuration, extensions: false)
         return false if origin == "null"
         return true if Array(config.cors_allowed_origins).include?(origin) && origin != "*"
+        return true if extensions && EXTENSION_ORIGIN.match?(origin)
 
         same_origin?(origin, request)
       end

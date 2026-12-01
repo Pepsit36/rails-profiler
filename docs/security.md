@@ -115,6 +115,10 @@ API, `Cross-origin request refused: Origin <origin> is not allowed`) unless that
 
 - the profiler's own origin: same host and port as the `Host` header, the scheme is ignored so
   that a proxy ending TLS does not matter;
+- a browser extension origin: the `chrome-extension:` and `moz-extension:` schemes, as in the
+  default `frame_ancestors`. The scheme is compared exactly, lowercase, against a bare origin
+  (`chrome-extension://<id>`): `https://chrome-extension.evil.example` or an origin with a path or
+  userinfo is refused;
 - an origin listed by name in `config.cors_allowed_origins`.
 
 `"*"` does not authorize a write through this check, and `Origin: null` is always refused. A
@@ -124,14 +128,13 @@ checked. The check stays on with `config.api_forgery_protection = false`, as for
 So a page on another site cannot change `ENV` through `PUT /_profiler/api/env_vars` even when
 `cors_allowed_origins = ["*"]` is set.
 
-A write sent by the browser extension from its own pages (the replay and the "clear profiles"
-calls of the DevTools panel) carries an `Origin` such as `chrome-extension://<id>` or
-`moz-extension://<id>`, which is neither the profiler's origin nor listed, so it is refused. To
-allow it, list that exact origin:
-
-```ruby
-config.cors_allowed_origins = ["chrome-extension://<your extension id>"]
-```
+The two extension schemes are accepted by default because the DevTools panel of the extension
+writes from its own pages (the replay and the "clear profiles" calls), with an `Origin` such as
+`chrome-extension://<id>` or `moz-extension://<id>`. The trade-off is deliberate: any extension
+installed in the browser can then write to the profiler. What still protects the write is the
+`X-Profiler-Request` header (which a web page cannot add without a CORS grant) and
+`authorize_request` (`authorization_mode`). The MCP endpoint does not make this exception: its
+origin check only accepts the profiler's own origin or a listed one.
 
 ### CORS
 

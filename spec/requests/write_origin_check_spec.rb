@@ -4,8 +4,9 @@ require "spec_helper"
 require "tmpdir"
 require_relative "../support/rails_app"
 
-# An Origin on a write has to be the profiler's own or one listed by name in cors_allowed_origins,
-# whatever api_forgery_protection says. Exercised on the env vars API, which changes ENV.
+# An Origin on a write has to be the profiler's own, a browser extension's (chrome-extension: and
+# moz-extension:) or one listed by name in cors_allowed_origins, whatever api_forgery_protection
+# says. Exercised on the env vars API, which changes ENV.
 RSpec.describe "Origin check on the profiler's writes", type: :request do
   include Rack::Test::Methods
 
@@ -80,7 +81,13 @@ RSpec.describe "Origin check on the profiler's writes", type: :request do
         ["a third-party Origin", { "HTTP_ORIGIN" => "https://evil.example" }],
         ["the same host on another port", { "HTTP_ORIGIN" => "http://localhost:9999" }],
         ["Origin: null", { "HTTP_ORIGIN" => "null" }],
-        ["a chrome-extension Origin", { "HTTP_ORIGIN" => "chrome-extension://abcdefghijklmnop" }]
+        ["a web host that embeds the extension scheme", { "HTTP_ORIGIN" => "https://chrome-extension.evil.example" }],
+        ["a web host starting with the extension scheme", { "HTTP_ORIGIN" => "https://chrome-extension://abc" }],
+        ["an uppercase extension scheme", { "HTTP_ORIGIN" => "Chrome-Extension://abc" }],
+        ["a neighbouring scheme", { "HTTP_ORIGIN" => "safari-web-extension://abc" }],
+        ["an extension scheme with a path", { "HTTP_ORIGIN" => "chrome-extension://abc/evil" }],
+        ["an extension scheme with userinfo", { "HTTP_ORIGIN" => "chrome-extension://abc@evil.example" }],
+        ["an extension scheme without an id", { "HTTP_ORIGIN" => "chrome-extension://" }]
       ].each do |label, origin|
         it "refuses #{label}, with the forgery header, and changes nothing" do
           before_state = untouched_state
@@ -89,6 +96,13 @@ RSpec.describe "Origin check on the profiler's writes", type: :request do
           expect(JSON.parse(last_response.body)["error"])
             .to eq("Cross-origin request refused: Origin #{origin["HTTP_ORIGIN"]} is not allowed")
           expect(untouched_state).to eq(before_state)
+        end
+      end
+
+      %w[chrome-extension://abc moz-extension://abc].each do |extension_origin|
+        it "accepts the #{extension_origin} Origin by default" do
+          write(verb, base.merge(forgery, "HTTP_ORIGIN" => extension_origin))
+          expect(last_response.status).to eq(200)
         end
       end
 
