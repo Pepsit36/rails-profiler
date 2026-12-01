@@ -108,6 +108,41 @@ without a CORS preflight, which the profiler does not grant. Your own scripts th
 should send `X-Profiler-Request: 1`. To accept mutations without it, as before 0.30.6, set
 `config.api_forgery_protection = false`.
 
+#### Origin check on writes
+
+On top of the header, a write that carries an `Origin` header is refused with a 403 (JSON for the
+API, `Cross-origin request refused: Origin <origin> is not allowed`) unless that `Origin` is one of:
+
+- the profiler's own origin: same host and port as the `Host` header, the scheme is ignored so
+  that a proxy ending TLS does not matter;
+- a browser extension origin: the `chrome-extension:` and `moz-extension:` schemes, as in the
+  default `frame_ancestors`. The scheme is compared exactly, lowercase, against a bare origin
+  (`chrome-extension://<id>`): `https://chrome-extension.evil.example` or an origin with a path or
+  userinfo is refused;
+- an origin listed by name in `config.cors_allowed_origins`.
+
+`"*"` does not authorize a write through this check, and `Origin: null` is always refused. A
+request without an `Origin` (curl, scripts, server to server calls, the MCP proxy) is not
+concerned, and neither are cluster calls carrying a valid `cluster_secret`. A `GET` is not
+checked. The check stays on with `config.api_forgery_protection = false`, as for the MCP endpoint.
+So a page on another site cannot change `ENV` through `PUT /_profiler/api/env_vars` even when
+`cors_allowed_origins = ["*"]` is set.
+
+Only scheme, host and port of the `Origin` count: one that carries a path, a query, a fragment or
+user information (`user:pass@`) is refused, whatever its host. Behind a proxy that rewrites `Host`,
+the profiler's own origin no longer matches the `Origin` the browser sends: add the public origin
+(`https://profiler.example.com`) to `cors_allowed_origins`. This check does not protect against DNS
+rebinding: the rebound page is same-origin with the profiler for the browser, so its `Origin` and
+its `Host` agree. `authorization_mode` is what covers that case.
+
+The two extension schemes are accepted by default because the DevTools panel of the extension
+writes from its own pages (the replay and the "clear profiles" calls), with an `Origin` such as
+`chrome-extension://<id>` or `moz-extension://<id>`. The trade-off is deliberate: any extension
+installed in the browser can then write to the profiler. What still protects the write is the
+`X-Profiler-Request` header (which a web page cannot add without a CORS grant) and
+`authorize_request` (`authorization_mode`). The MCP endpoint does not make this exception: its
+origin check only accepts the profiler's own origin or a listed one.
+
 ### CORS
 
 CORS is off by default: no `Access-Control-Allow-Origin` header, so a page on another origin cannot

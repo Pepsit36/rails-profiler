@@ -222,7 +222,8 @@ Profiler.configure do |config|
   end
   config.api_forgery_protection = true
   config.extension_cors_enabled = false     # CORS headers on profiler responses
-  config.cors_allowed_origins = []          # origins named in them, when enabled
+  config.cors_allowed_origins = []          # origins named in them, when enabled; also the
+                                            # only origins allowed to write besides the profiler's own
   config.frame_ancestors = ["'self'", "chrome-extension:", "moz-extension:", "devtools:"]
 
   # MCP server (see docs/mcp.md). The stdio transport (rake profiler:mcp) needs neither

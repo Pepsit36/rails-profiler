@@ -334,8 +334,9 @@ otherwise (`lib/profiler/mcp/http_guard.rb`):
 
 None of the tools (including the ones that write `ENV`, clear profiles or run tests) is reachable
 without passing these checks. MCP clients that run inside a web page are not supported:
-`cors_allowed_origins = ["*"]` opens the API, not the MCP endpoint, whose `Origin` must be the
-profiler's own or listed by name.
+`cors_allowed_origins = ["*"]` opens reads of the API, not the MCP endpoint nor any write, whose
+`Origin` must be the profiler's own or listed by name (see
+[Security](security.md#origin-check-on-writes)).
 
 A Claude Code entry for a local server:
 
