@@ -1,4 +1,5 @@
 import { CacheData } from '../../../dashboard/types'
+import { PinMetricRows } from '../../../pins/PinMetricRows'
 
 interface Props {
   cacheData: CacheData
@@ -12,6 +13,7 @@ export function CachePanel({ cacheData }: Props) {
         <span class="profiler-float-right">Hit rate: {cacheData.hit_rate}%</span>
       </div>
       <div class="profiler-toolbar-panel-content">
+        <PinMetricRows ids={['cache.hit_rate']} />
         <div class="profiler-toolbar-panel-row">
           <span>Reads</span>
           <strong>{cacheData.total_reads}</strong>

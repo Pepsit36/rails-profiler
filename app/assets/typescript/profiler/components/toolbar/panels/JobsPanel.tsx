@@ -1,4 +1,5 @@
 import { ChildJobSummary } from '../../../dashboard/types'
+import { PinMetricRows } from '../../../pins/PinMetricRows'
 
 interface Props {
   jobs: ChildJobSummary[]
@@ -35,6 +36,7 @@ export function JobsPanel({ jobs }: Props) {
         <span class="profiler-float-right">{jobs.length} job{jobs.length !== 1 ? 's' : ''}</span>
       </div>
       <div class="profiler-toolbar-panel-content">
+        <PinMetricRows ids={['jobs.count']} />
         <div class="profiler-section__header">Summary</div>
         {running > 0 && (
           <div class="profiler-toolbar-panel-row">

@@ -1,4 +1,5 @@
 import { Profile } from '../../../dashboard/types'
+import { PinButton } from '../../../pins/PinButton'
 
 interface Props {
   profile: Profile
@@ -35,9 +36,10 @@ export function RequestPanel({ profile, requestData }: Props) {
           <span>Path</span>
           <strong>{profile.path}</strong>
         </div>
-        <div class="profiler-toolbar-panel-row">
+        <div class="profiler-toolbar-panel-row profiler-pin-row">
           <span>Status</span>
           <strong class={cls}>{profile.status}</strong>
+          <PinButton pin={{ kind: 'metric', id: 'request.status' }} label="Status" />
         </div>
         {controllerAction && (
           <div class="profiler-toolbar-panel-row">

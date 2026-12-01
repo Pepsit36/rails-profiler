@@ -1,4 +1,5 @@
 import { HttpData } from '../../../dashboard/types'
+import { PinMetricRows } from '../../../pins/PinMetricRows'
 
 interface Props {
   httpData: HttpData
@@ -27,6 +28,7 @@ export function HttpPanel({ httpData }: Props) {
         </span>
       </div>
       <div class="profiler-toolbar-panel-content">
+        <PinMetricRows ids={['http.count', 'http.duration']} />
         {httpData.requests.slice(0, 10).map((req, index) => {
           const isError = req.status >= 400 || req.status === 0
           const isSlow = req.duration >= threshold

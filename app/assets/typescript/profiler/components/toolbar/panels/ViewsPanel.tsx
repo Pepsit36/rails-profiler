@@ -1,4 +1,5 @@
 import { ViewData } from '../../../dashboard/types'
+import { PinMetricRows } from '../../../pins/PinMetricRows'
 
 interface Props {
   viewData: ViewData
@@ -12,6 +13,7 @@ export function ViewsPanel({ viewData }: Props) {
         <span class="profiler-float-right">{viewData.total_duration.toFixed(2)} ms</span>
       </div>
       <div class="profiler-toolbar-panel-content">
+        <PinMetricRows ids={['views.count']} />
         {viewData.views && viewData.views.length > 0 && (
           <>
             <div class="profiler-section__header">Templates</div>

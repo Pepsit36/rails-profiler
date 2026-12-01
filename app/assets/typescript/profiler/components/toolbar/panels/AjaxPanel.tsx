@@ -1,4 +1,5 @@
 import { AjaxData } from '../../../dashboard/types'
+import { PinMetricRows } from '../../../pins/PinMetricRows'
 
 interface Props {
   ajaxData: AjaxData
@@ -31,6 +32,7 @@ export function AjaxPanel({ ajaxData }: Props) {
         </span>
       </div>
       <div class="profiler-toolbar-panel-content">
+        <PinMetricRows ids={['ajax.count', 'ajax.duration']} />
         {ajaxData.requests.slice(0, 10).map((req, index) => {
           const statusCls = req.status >= 200 && req.status < 300
             ? 'profiler-ajax-card--success'

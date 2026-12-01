@@ -1,4 +1,5 @@
 import { DatabaseData } from '../../../dashboard/types'
+import { PinMetricRows } from '../../../pins/PinMetricRows'
 
 interface Props {
   dbData: DatabaseData
@@ -14,6 +15,7 @@ export function DatabasePanel({ dbData }: Props) {
         </span>
       </div>
       <div class="profiler-toolbar-panel-content">
+        <PinMetricRows ids={['db.queries', 'db.duration', 'db.slow']} />
         {dbData.queries.slice(0, 10).map((query, index) => (
           <div
             key={index}
