@@ -126,8 +126,8 @@ Profiler.configure do |config|
   #   :read             shows the masked values, refuses every write
   #   :off              shows nothing: GET /_profiler/api/env_vars and list_env_vars are refused, and
   #                     profiles recorded from now on carry no ENV value
-  # Read at each request. A profile recorded before the change keeps what it held; clear_profiles
-  # purges it.
+  # Read at each request. In :off a profile recorded earlier shows no ENV value either; the values
+  # stay in the storage, show again if the mode changes, and clear_profiles purges them.
   config.env_editor = :write
   # nil: any variable the key policy accepts. Otherwise nil, :all or an Array of Strings, Symbols
   # and Regexps (same syntax as env_allowlist, same case sensitivity, same absence of anchors).

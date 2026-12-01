@@ -198,14 +198,21 @@ tool run against a slave is checked here first, then by the slave with its own c
 
 In `:off`, these are the places the profiler reads `ENV` values from, and what each does:
 `GET /_profiler/api/env_vars` (refused), the MCP tool `list_env_vars` (refused before a slave is
-asked), `Profiler::Collectors::EnvCollector` (no variable stored), `Profiler::ProcessSnapshot.hydrate`
-(the Env tab of an HTTP profile, served by the profile page, the profile API, the toolbar data and
-the MCP tool `get_profile`: no variable) and the `get_profile` section `env` (a note instead of
-the variables). The profile pages, the dashboard Env tab and the toolbar panel read their data from
-those, so they show a "disabled" state. The write tools never return a value. Profiles saved
-before the switch keep what they held: run `clear_profiles` (MCP tool, or `DELETE
-/_profiler/api/profiles/clear`, `.../jobs/clear`, `.../console/clear` and `.../tests/clear`) to purge
-them. The setting is read at each request, and a value the code cannot read (an instance variable
+asked), `Profiler::Collectors::EnvCollector` (no variable stored for a job, a console expression or
+a test; its toolbar summary gives no count), and every place a recorded profile is displayed, through
+`Profiler::ProcessSnapshot.hide_env` and `hydrate`: the profile page, `GET /_profiler/api/profiles/:id`,
+`jobs/:id`, `console/:id` and `tests/:id`, the toolbar data, the profile lists, and the MCP tool
+`get_profile`, whose `env` section gives a note instead of the variables. The dashboard Env tab and the
+toolbar panel read their data from those, so they show a "disabled" state. The write tools never
+return a value.
+
+A profile recorded earlier, in `:write` or `:read`, is filtered at display time only: its values are
+not shown while the mode is `:off`, they stay in the storage, and they show again if the mode changes.
+`clear_profiles` (MCP tool, or `DELETE /_profiler/api/profiles/clear`, `.../jobs/clear`,
+`.../console/clear` and `.../tests/clear`) purges them. The masking added to the defaults (`apikey`,
+`database_url`) applies to what is captured and displayed from now on: a value already stored in a
+profile is not masked again.
+The setting is read at each request, and a value the code cannot read (an instance variable
 set around the setter) is treated as `:off`, never as `:write`.
 
 Any other value raises an `ArgumentError` that lists the three. A String (`"read"`) is accepted.
