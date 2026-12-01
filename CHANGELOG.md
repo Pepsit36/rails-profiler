@@ -19,6 +19,10 @@ every commit of every tag interval is accounted for one way or the other.
 
 ## [Unreleased]
 
+## [0.49.2] - 2026-12-01
+
+<!-- stamped -->
+
 ### Fixed
 
 - **Toolbar**: the pinned values of the toolbar no longer hide behind the items: when the width runs short (one pin visible at 1280 px, none at 800 px), the pin zone drops to a row of its own under the items and its pins wrap, with no script and no change to a bar without pins. The tab order is now the items, Health, Profiler, then the pins (the pins used to sit between ENV and Health).
