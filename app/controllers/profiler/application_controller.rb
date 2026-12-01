@@ -101,7 +101,7 @@ module Profiler
     # The bodies as text: the cluster proxy lists whole profiles (all_types), a summary has none.
     def render_page(profiles, limit, offset)
       render json: {
-        profiles: profiles.first(limit).map { |profile| profile.to_h(decode_bodies: true) },
+        profiles: profiles.first(limit).map { |profile| Profiler::ProcessSnapshot.hide_env(profile).to_h(decode_bodies: true) },
         limit:    limit,
         offset:   offset,
         has_more: profiles.size > limit

@@ -494,13 +494,19 @@ module Profiler
       end
 
       def env_allowlist_matcher
-        allowlist = Profiler.configuration.env_allowlist
+        allowlist_matcher(Profiler.configuration.env_allowlist)
+      end
+
+      # A callable telling whether a name is in an env_allowlist style setting: :all, names and
+      # Regexps. Shared with config.env_write_allowlist so that there is one syntax.
+      def allowlist_matcher(allowlist)
         return ->(_name) { true } if allowlist == :all
 
         regexps, names = Array(allowlist).partition { |entry| entry.is_a?(Regexp) }
         names = names.to_set(&:to_s)
         ->(name) { names.include?(name) || regexps.any? { |r| r.match?(name) } }
       end
+      public :allowlist_matcher
 
       def current_filters
         filters = Array(Profiler.configuration.filter_parameters)

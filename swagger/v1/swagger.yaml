@@ -449,6 +449,13 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/EnvData"
+        '403':
+          description: the environment editor is off (config.env_editor = :off), so
+            no ENV value is shown
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/EnvEditorRefusal"
     patch:
       summary: Set or delete an environment variable
       operationId: updateEnvVar
@@ -471,6 +478,14 @@ paths:
                   override:
                     "$ref": "#/components/schemas/EnvOverride"
                     nullable: true
+        '403':
+          description: the environment editor is off or read-only (config.env_editor),
+            or the variable is not in config.env_write_allowlist. ENV and the overrides
+            file are left unchanged
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/EnvEditorRefusal"
         '422':
           description: key is blank
           content:
@@ -520,6 +535,13 @@ paths:
                     nullable: true
                   reset:
                     type: boolean
+        '403':
+          description: the environment editor is off or read-only (config.env_editor),
+            or the variable is not in config.env_write_allowlist. The override is kept
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/EnvEditorRefusal"
   "/_profiler/api/env_vars/reset_all":
     delete:
       summary: Reset all env var overrides
@@ -536,6 +558,19 @@ paths:
                 properties:
                   reset:
                     type: boolean
+                  skipped:
+                    type: array
+                    description: Only with config.env_write_allowlist set. The overrides
+                      left as they were because the list does not name them
+                    items:
+                      type: string
+        '403':
+          description: the environment editor is off or read-only (config.env_editor).
+            Nothing is changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/EnvEditorRefusal"
   "/_profiler/api/events/{token}":
     parameters:
     - name: token
@@ -2013,6 +2048,36 @@ components:
           additionalProperties:
             "$ref": "#/components/schemas/EnvOverride"
           nullable: true
+        editor:
+          type: string
+          description: The value of config.env_editor. The route answers 403 when it
+            is off; the env data of a profile carries off when no value was collected
+          enum:
+          - 'off'
+          - read
+          - write
+        writable:
+          type: array
+          description: The variables of variables that a write would be accepted for
+            (editor write, config.env_write_allowlist and the key policy). Empty
+            unless editor is write
+          items:
+            type: string
+    EnvEditorRefusal:
+      type: object
+      required:
+      - error
+      - editor
+      properties:
+        error:
+          type: string
+        editor:
+          type: string
+          description: The value of config.env_editor
+          enum:
+          - 'off'
+          - read
+          - write
     EnvOverride:
       type: object
       required:

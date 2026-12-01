@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "redaction"
+require_relative "env_editor"
 
 module Profiler
   # What is the same for every request of a process, kept out of the profiles: the route table
@@ -49,9 +50,23 @@ module Profiler
         Redaction.hide_credentials(Redaction.env_snapshot)
       end
 
+      # With config.env_editor = :off, the variables of +profile+ are left out of what is displayed,
+      # whatever the profile holds: the stored profile is not changed, only this copy, so the values
+      # show again if the mode does. Any profile type, a profile recorded in :write included.
+      def hide_env(profile)
+        return profile unless profile && EnvEditor.off?
+
+        data = profile.collectors_data
+        if (env = data["env"])
+          data["env"] = merge(env, variables: {}, total: 0, editor: "off")
+        end
+        profile
+      end
+
       # Puts the route table and ENV back into +profile+'s data for display. A profile saved by
       # an earlier version has its own table and variables, and is left as it is.
       def hydrate(profile)
+        hide_env(profile)
         # A job, a console expression or a test ran in another process, whose ENV its profile keeps.
         return profile unless profile && profile.profile_type.to_s == "http"
 

@@ -14,6 +14,7 @@ module Profiler
           return render json: { error: "Job profile not found" }, status: :not_found
         end
 
+        Profiler::ProcessSnapshot.hide_env(profile)
         render json: profile.to_h(decode_bodies: true).merge(
           child_jobs: build_child_jobs(profile),
           parent_profile: build_parent_summary(profile)

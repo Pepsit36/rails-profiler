@@ -10,10 +10,20 @@ module Profiler
         render json: { error: message }, status: :internal_server_error
       end
 
+      # Writes are checked against config.env_editor before anything else: a refusal never
+      # reaches the overrides file nor ENV.
+      before_action :require_write_mode, only: %i[update reset_override reset_all]
+
+      # Served in :read and :write, with the values the masking lets through; refused in :off.
+      # editor and writable tell the interface what a write would be accepted for.
+      before_action :require_readable, only: :show
+
       def show
         variables = Profiler::Redaction.env_snapshot
         overrides = Profiler::Redaction.env_overrides(Profiler.env_override_store.all_overrides)
-        render json: { variables: variables, total: variables.size, overrides: overrides }
+        render json: { variables: variables, total: variables.size, overrides: overrides,
+                       editor: Profiler::EnvEditor.mode.to_s,
+                       writable: Profiler::EnvEditor.writable_keys(variables.keys) }
       end
 
       def update
@@ -23,6 +33,8 @@ module Profiler
           render json: { error: "Key cannot be blank" }, status: :unprocessable_entity
           return
         end
+
+        return if refuse_unlisted(key)
 
         # Checked before the store is written: a refused key never reaches the file nor ENV.
         if (reason = Profiler::EnvKeyPolicy.rejection(key))
@@ -78,6 +90,8 @@ module Profiler
           return
         end
 
+        return if refuse_unlisted(key)
+
         # EnvOverrideStore#reset already drops a blocked key from the overrides file instead of
         # restoring it (see EnvKeyPolicy), so this removes a stale entry left by an older version
         # the same way reset_all and the MCP reset_env_var tool do, rather than leaving it stuck
@@ -98,11 +112,33 @@ module Profiler
       end
 
       def reset_all
-        Profiler.env_override_store.reset_all
-        render json: { reset: true }
+        outcome = Profiler::EnvEditor.reset_all(Profiler.env_override_store)
+        body = { reset: true }
+        body[:skipped] = outcome[:skipped] if Profiler::EnvEditor.restricted?
+        render json: body
       end
 
       private
+
+      def require_readable
+        return unless (message = Profiler::EnvEditor.read_refusal)
+
+        render json: { error: message, editor: Profiler::EnvEditor.mode.to_s }, status: :forbidden
+      end
+
+      def require_write_mode
+        return unless (message = Profiler::EnvEditor.mode_refusal_message)
+
+        render json: { error: message, editor: Profiler::EnvEditor.mode.to_s }, status: :forbidden
+      end
+
+      # Renders the refusal and returns true when key is not in config.env_write_allowlist.
+      def refuse_unlisted(key)
+        return false unless (message = Profiler::EnvEditor.refusal_message(key))
+
+        render json: { error: message, editor: Profiler::EnvEditor.mode.to_s }, status: :forbidden
+        true
+      end
 
       def redacted_value(key)
         ENV[key].nil? ? nil : Profiler::Redaction.env_value(key, ENV[key])

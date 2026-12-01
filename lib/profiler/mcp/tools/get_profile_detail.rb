@@ -2,6 +2,7 @@
 
 require_relative "../slave_support"
 require_relative "../../process_snapshot"
+require_relative "../../env_editor"
 require_relative "../../models/profile"
 
 require "shellwords"
@@ -566,6 +567,10 @@ module Profiler
           lines = []
           env_data = profile.collector_data("env")
           return lines unless env_data
+
+          if Profiler::EnvEditor.off? || (env_data["editor"] || env_data[:editor]).to_s == "off"
+            return ["## ENV Variables", "_Not shown: config.env_editor is :off._", ""]
+          end
 
           filter = params["env_filter"]
           unless filter && !filter.strip.empty?

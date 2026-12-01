@@ -134,6 +134,8 @@ export function EnvTab({ envData, readOnly: forceReadOnly = false }: Props) {
   const [unmaskedKeys, setUnmaskedKeys] = useState<Set<string>>(loadUnmasked)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [readOnly, setReadOnly] = useState(forceReadOnly)
+  // config.env_editor = :off: no value is shown (the route answers 403, a profile carries editor off).
+  const [disabled, setDisabled] = useState(envData?.editor === 'off')
   const [showImport, setShowImport] = useState(false)
   const [importContent, setImportContent] = useState('')
   const editInputRef = useRef<HTMLInputElement>(null)
@@ -198,7 +200,8 @@ export function EnvTab({ envData, readOnly: forceReadOnly = false }: Props) {
       showFlash('success', `Refreshed - ${data.total} variables`)
       return data
     } catch (e: any) {
-      showFlash('error', e.message ?? 'Failed to refresh')
+      if (e?.status === 403 && e?.data?.editor === 'off') setDisabled(true)
+      else showFlash('error', e.message ?? 'Failed to refresh')
     } finally {
       setRefreshing(false)
     }
@@ -432,6 +435,15 @@ export function EnvTab({ envData, readOnly: forceReadOnly = false }: Props) {
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
+
+  if (disabled) {
+    return (
+      <div class="profiler-empty">
+        <div class="profiler-empty__title">Environment variables are disabled</div>
+        <div>Set config.env_editor to :read or :write to show them.</div>
+      </div>
+    )
+  }
 
   return (
     <>

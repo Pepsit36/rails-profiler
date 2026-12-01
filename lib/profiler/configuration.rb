@@ -13,9 +13,11 @@ module Profiler
 
   class Configuration
     # Added to the application's own config.filter_parameters: the list of the
-    # Rails 7.1 application template, without :email.
+    # Rails 7.1 application template, without :email, plus :apikey and :database_url so that
+    # APIKEY and every DATABASE_URL name are masked in the Env views too. A bare KEY or a name
+    # like STRIPEKEY is not matched: a :key entry would also mask keyword and KEYBOARD_LAYOUT.
     DEFAULT_FILTER_PARAMETERS = %i[
-      passw secret token _key crypt salt certificate otp ssn cvv cvc
+      passw secret token _key crypt salt certificate otp ssn cvv cvc apikey database_url
     ].freeze
 
     # ENV variables whose values the profiler shows; every other one is listed
@@ -41,7 +43,7 @@ module Profiler
     # URL schemes the source links can use. Anything else is never turned into a link.
     EDITOR_URL_SCHEMES = %w[vscode idea cursor].freeze
 
-    attr_reader :alert_webhook_url
+    attr_reader :alert_webhook_url, :env_editor, :env_write_allowlist
 
     attr_accessor :storage_options, :collectors,
                   :slow_query_threshold, :max_queries_warning, :sql_backtrace,
@@ -169,6 +171,13 @@ module Profiler
       @redact_sensitive_data = true
       @filter_parameters = DEFAULT_FILTER_PARAMETERS.dup
       @env_allowlist = DEFAULT_ENV_ALLOWLIST.dup
+      # What the Env editor may do (Profiler::EnvEditor): :write, :read (the values are shown, no
+      # write is accepted) or :off (no write is accepted and the interface hides the editor).
+      # Read at each request.
+      @env_editor = :write
+      # nil lets the editor write any variable EnvKeyPolicy accepts. Otherwise the names and
+      # Regexps it may write and reset, with the syntax of env_allowlist.
+      @env_write_allowlist = nil
       @tmp_path = nil
       # The profiler's directories 0700 and files 0600 (Profiler::Storage::PrivateFiles). false
       # leaves the modes to the umask, for a web process and workers running under two users.
@@ -231,6 +240,30 @@ module Profiler
     # silently called without them.
     def alert_webhook_url=(value)
       @alert_webhook_url = Alerts::Webhook.validate!(value)
+    end
+
+    # :off, :read or :write. A String is accepted for a value read from the environment.
+    def env_editor=(value)
+      require_relative "env_editor"
+      mode = value.respond_to?(:to_sym) ? value.to_sym : value
+      unless Profiler::EnvEditor::MODES.include?(mode)
+        raise ArgumentError, "config.env_editor must be one of " \
+                             "#{Profiler::EnvEditor::MODES.map(&:inspect).join(", ")}, got #{value.inspect}"
+      end
+
+      @env_editor = mode
+    end
+
+    # nil (no limit), :all, or an Array of names (String or Symbol) and Regexps, as env_allowlist.
+    def env_write_allowlist=(value)
+      valid = value.nil? || value == :all ||
+              (value.is_a?(Array) && value.all? { |entry| entry.is_a?(String) || entry.is_a?(Symbol) || entry.is_a?(Regexp) })
+      unless valid
+        raise ArgumentError, "config.env_write_allowlist must be nil, :all, or an Array of Strings, Symbols " \
+                             "and Regexps, got #{value.inspect}"
+      end
+
+      @env_write_allowlist = value
     end
 
     def editor_url_scheme=(value)
