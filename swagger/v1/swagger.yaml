@@ -449,6 +449,13 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/EnvData"
+        '403':
+          description: the environment editor is off (config.env_editor = :off), so
+            no ENV value is shown
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/EnvEditorRefusal"
     patch:
       summary: Set or delete an environment variable
       operationId: updateEnvVar
@@ -2043,7 +2050,8 @@ components:
           nullable: true
         editor:
           type: string
-          description: The value of config.env_editor
+          description: The value of config.env_editor. The route answers 403 when it
+            is off; the env data of a profile carries off when no value was collected
           enum:
           - 'off'
           - read
