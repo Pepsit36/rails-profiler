@@ -65,7 +65,7 @@ export function EnvPanel({ envData }: Props) {
           <span>Variables</span>
           <strong>{envData.editor === 'off' ? 'disabled' : envData.total}</strong>
         </div>
-        <PinsBoundary><VariableList /></PinsBoundary>
+        {envData.editor !== 'off' && <PinsBoundary><VariableList /></PinsBoundary>}
         <div class="profiler-pin-note">Click the panel to open the Env tab</div>
       </div>
     </>
