@@ -69,6 +69,40 @@ module Profiler
       Profiler::Redaction.allowlist_matcher(allowlist).call(key.to_s)
     end
 
+    # refusal(key) as the sentence the API and the MCP tools answer with, or nil.
+    def refusal_message(key)
+      reason = refusal(key)
+      reason && "#{reason}; #{key} was left unchanged"
+    end
+
+    # The sentence for a write that is not about one variable (reset_all), or nil.
+    def mode_refusal_message
+      reason = mode_refusal
+      reason && "#{reason}; nothing was changed"
+    end
+
+    # Resets the overrides this editor may reset and returns { reset: [names], skipped: [names] }.
+    # With no config.env_write_allowlist this is EnvOverrideStore#reset_all, unchanged. With one,
+    # only the listed variables go back to their original value, the others keep their override
+    # and are returned in skipped: refusing the whole reset would leave no way to undo the edits
+    # the list allows, and resetting variables the list forbids to write would go around it.
+    def reset_all(store)
+      unless restricted?
+        names = active_override_names(store)
+        store.reset_all
+        return { reset: names, skipped: [] }
+      end
+
+      reset, skipped = active_override_names(store).partition { |name| name_listed?(name) }
+      reset.each { |name| store.reset(name) }
+      { reset: reset, skipped: skipped }
+    end
+
+    # Overrides that are in force: an entry already reset waits in the file to expire and is not one.
+    def active_override_names(store)
+      store.all_overrides.reject { |_name, entry| entry.is_a?(Hash) && entry["value"] == EnvOverrideStore::RESTORE_SENTINEL }.keys
+    end
+
     # The keys, among keys, a write would be accepted for.
     def writable_keys(keys)
       write_mode? ? keys.select { |key| accepts?(key) } : []
