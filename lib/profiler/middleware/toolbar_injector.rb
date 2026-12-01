@@ -231,7 +231,7 @@ module Profiler
           #profiler-toolbar {
             position: fixed;
             bottom: 0; left: 0; right: 44px;
-            height: 44px;
+            min-height: 44px;
             background: linear-gradient(180deg, var(--pf-surface) 0%, var(--pf-bg) 100%);
             border-top: 1px solid var(--pf-border-s);
             z-index: 999999;
@@ -268,8 +268,17 @@ module Profiler
           /* ── Container ───────────────────────────────────────────────────── */
           #profiler-toolbar .profiler-toolbar-container {
             display: flex;
+            flex-wrap: wrap;
             align-items: stretch;
-            height: 100%;
+            align-content: flex-start;
+            min-height: 43px;
+          }
+          /* The items and links: one row that never wraps; the pin zone is its sibling. */
+          #profiler-toolbar .profiler-toolbar-main {
+            display: flex;
+            flex: none;
+            align-items: stretch;
+            min-height: 43px;
           }
           /* ── Items ───────────────────────────────────────────────────────── */
           #profiler-toolbar .profiler-toolbar-item {
@@ -629,10 +638,15 @@ module Profiler
              with the --pf-* variables of this stylesheet; a spec keeps the two in step. */
           #profiler-toolbar .profiler-pinbar {
             display: flex;
+            flex: 1 1 320px;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 6px;
-            padding: 0 10px;
-            margin-left: 4px;
+            align-content: center;
+            gap: 4px 6px;
+            min-width: 0;
+            min-height: 43px;
+            box-sizing: border-box;
+            padding: 3px 10px;
             border-left: 1px solid var(--pf-border-s);
             border-right: 1px solid var(--pf-border);
           }
