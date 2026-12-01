@@ -7,6 +7,25 @@ require "profiler/env_override_store"
 RSpec.describe Profiler::Redaction do
   let(:mask) { described_class::MASK }
 
+  describe "the default entries apikey and database_url" do
+    before { hide_const("Rails") }
+
+    it "masks a request parameter named apikey or database_url, in any case, and keeps keyword" do
+      expect(described_class.filter_hash("apikey" => "a", "ApiKey" => "b", "database_url" => "c", "keyword" => "d"))
+        .to eq("apikey" => mask, "ApiKey" => mask, "database_url" => mask, "keyword" => "d")
+    end
+
+    it "masks them in a query string and a header too" do
+      expect(described_class.filter_query("apikey=abc&q=1")).to include("apikey=#{mask}", "q=1")
+      expect(described_class.filter_headers("X-Database-Url" => "postgres://u:p@h/db", "Accept" => "*/*"))
+        .to eq("X-Database-Url" => mask, "Accept" => "*/*")
+    end
+
+    it "leaves STRIPEKEY and a bare KEY to config.filter_parameters" do
+      expect(described_class.filter_hash("STRIPEKEY" => "a", "KEY" => "b")).to eq("STRIPEKEY" => "a", "KEY" => "b")
+    end
+  end
+
   describe "filter sources" do
     it "falls back to the gem's own list when Rails is not loaded" do
       hide_const("Rails")

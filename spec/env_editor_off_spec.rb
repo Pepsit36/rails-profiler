@@ -88,6 +88,61 @@ RSpec.describe "config.env_editor = :off" do
     end
   end
 
+  describe "a profile recorded in :write" do
+    let(:storage) { Profiler::Storage::MemoryStore.new }
+    let(:stored_env) { { "variables" => { "PROFILER_OFF_VISIBLE" => planted }, "total" => 1 } }
+
+    %w[job http].each do |type|
+      it "shows no value of a stored #{type} profile in :off, and shows them again in :write" do
+        profile = build_profile(profile_type: type, collectors_data: { "env" => stored_env })
+        storage.save(profile.token, profile)
+        Profiler.configuration.env_editor = :off
+
+        hidden = storage.load(profile.token)
+        Profiler::ProcessSnapshot.hydrate(hidden)
+        expect(hidden.collector_data("env").to_json).not_to include(planted)
+        expect(hidden.collector_data("env")).to include("variables" => {}, "total" => 0, "editor" => "off")
+
+        Profiler.configuration.env_editor = :write
+        expect(storage.load(profile.token).collector_data("env")["variables"]).to eq("PROFILER_OFF_VISIBLE" => planted)
+      end
+    end
+
+    it "is left alone by hide_env in :read and :write" do
+      profile = build_job_profile.tap { |p| p.add_collector_data("env", stored_env) }
+      Profiler.configuration.env_editor = :read
+
+      Profiler::ProcessSnapshot.hide_env(profile)
+
+      expect(profile.collector_data("env")["variables"]).to eq("PROFILER_OFF_VISIBLE" => planted)
+    end
+
+    it "is not listed by get_profile in :off" do
+      profile = build_profile(collectors_data: { "env" => stored_env })
+      Profiler.configuration.env_editor = :off
+
+      lines = Profiler::MCP::Tools::GetProfileDetail.section_env(profile, "env_filter" => "PROFILER").join("\n")
+
+      expect(lines).to include("config.env_editor is :off")
+      expect(lines).not_to include(planted)
+    end
+  end
+
+  describe "the toolbar summary" do
+    it "gives neither a count nor a name in :off, and does not read ENV" do
+      Profiler.configuration.env_editor = :off
+      expect(ENV).not_to receive(:size)
+
+      summary = Profiler::Collectors::EnvCollector.new(build_profile).toolbar_summary
+
+      expect(summary).to eq(text: "disabled", color: "gray")
+    end
+
+    it "counts the variables in :read and :write" do
+      expect(Profiler::Collectors::EnvCollector.new(build_profile).toolbar_summary[:text]).to eq("#{ENV.size} vars")
+    end
+  end
+
   describe "the get_profile tool" do
     it "says the variables are not shown for a profile collected in :off" do
       profile = build_profile(collectors_data: { "env" => { "editor" => "off", "variables" => {}, "total" => 0 } })

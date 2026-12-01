@@ -182,4 +182,21 @@ RSpec.describe "Persisted env overrides at boot" do
       expect(warnings(result)).to be_empty
     end
   end
+
+  # config.env_editor only refuses new writes: the overrides already saved are replayed at boot
+  # in every mode (docs/configuration.md). These fail if the replay became conditional on the mode.
+  %w[write read off].each do |mode|
+    context "when env_editor is :#{mode}" do
+      let(:result) do
+        boot(rails_env: "development",
+             initializer: "Profiler.configure { |c| c.enabled = true; c.env_editor = :#{mode} }")
+      end
+
+      it "applies the overrides, deletions included, and logs no warning" do
+        expect(result["applied"]).to eq(secret_value)
+        expect(result["deleted_kept"]).to be_nil
+        expect(warnings(result)).to be_empty
+      end
+    end
+  end
 end
