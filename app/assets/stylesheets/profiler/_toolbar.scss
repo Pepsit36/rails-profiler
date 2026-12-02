@@ -72,7 +72,7 @@
 }
 
 // The items and the links of the bar: one row that never wraps. The pin zone is its sibling, so it is
-// the only thing that moves to a row of its own when the width runs short.
+// always on a row of its own under the items, whatever the width; only its pins wrap, when they do not fit.
 .profiler-toolbar-main {
   display: flex;
   flex: none;
@@ -525,14 +525,14 @@ a.profiler-toolbar-item {
 }
 
 // ============================================================================
-// PINS: flat cells of pinned values, next to the items (never inside a hover panel)
+// PINS: flat cells of pinned values, on a row of their own under the items (never inside a hover panel)
 // The same grammar as the bar above: text, hairlines, no pills. --profiler-text-dim and
 // --profiler-error-fg are the muted and error text colors that keep 4.5:1 on --profiler-bg.
 // ============================================================================
 
 .profiler-pinbar {
   display: flex;
-  flex: 1 1 320px;
+  flex: 0 0 100%;
   flex-wrap: wrap;
   align-items: stretch;
   align-content: center;
@@ -543,7 +543,6 @@ a.profiler-toolbar-item {
   padding: 0 12px 0 10px;
   background: var(--profiler-bg);
   border-top: 1px solid var(--profiler-border);
-  border-left: 1px solid var(--profiler-border-strong);
 }
 
 .profiler-pinbar-title {
@@ -577,7 +576,7 @@ a.profiler-toolbar-item {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
+  min-height: 31px;
   padding: 0 10px;
   max-width: 280px;
   box-sizing: border-box;

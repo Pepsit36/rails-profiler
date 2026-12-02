@@ -212,8 +212,10 @@ States of a pin:
 | not set (variable missing, or a number the profile does not carry) | greyed, italics, "not set" or a dash | the text |
 | slow number | the alert color of the value, in regular weight, no background | the text |
 
-When the bar is too narrow for the pins after the items, the pin zone drops to a row of its own under
-the items and the cells wrap. Tab order: the items, Health, Profiler, then the pins and the `+ pin`
+The pin zone is always on a row of its own under the items, at any width (`flex: 0 0 100%`): the row
+of items stays 44 px high with or without pins, and the zone is 32 px high (31 px cells under a 1 px hairline) while the pins fit on one
+line. Only when they do not (about 480 px with four pins) do the pins wrap among themselves and the
+zone grows, without stretching the row of items. Tab order: the items, Health, Profiler, then the pins and the `+ pin`
 link, and the handle last (before, the pins sat between ENV and Health). On a narrow window the
 items of the bar can go beyond the screen (at 800 px and at 480 px, with many items): the bar does not
 wrap them or scroll, a known limit; the pin zone and the handle stay in view.

@@ -420,7 +420,7 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
         expect(bar).not_to match(/(?<![\w-])height:/)
       end
 
-      it "wraps the pin zone under the items by itself, whatever the number of items, with no script" do
+      it "puts the pin zone on a row of its own under the items at any width, with no script" do
         container = injected_rule(".profiler-toolbar-container")
         main = injected_rule(".profiler-toolbar-main")
         pinbar = injected_rule(".profiler-pinbar")
@@ -429,8 +429,10 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
         expect(container).to match(/min-height:\s*43px/)
         expect(main).to match(/flex:\s*none/)
         expect(main).not_to match(/flex-wrap:\s*wrap/)
-        expect(pinbar).to match(/flex:\s*1 1 320px/)
+        expect(pinbar).to match(/flex:\s*0 0 100%/)
+        expect(pinbar).not_to match(/flex:\s*1 1/)
         expect(pinbar).to match(/flex-wrap:\s*wrap/)
+        expect(pinbar).to match(/min-height:\s*32px/)
         expect(pinbar).to match(/min-width:\s*0/)
         expect(pinbar).not_to match(/overflow/)
       end
@@ -438,7 +440,7 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
       it "keeps the dashboard stylesheet in step with the injected rules" do
         {".profiler-toolbar-container" => ["flex-wrap: wrap", "min-height: 43px"],
          ".profiler-toolbar-main" => ["flex: none"],
-         ".profiler-pinbar" => ["flex: 1 1 320px", "flex-wrap: wrap", "min-width: 0"]}.each do |selector, declarations|
+         ".profiler-pinbar" => ["flex: 0 0 100%", "flex-wrap: wrap", "min-width: 0", "min-height: 32px"]}.each do |selector, declarations|
           declarations.each do |declaration|
             expect(scss_rule(selector)).to include(declaration), "#{selector} lacks #{declaration} in _toolbar.scss"
             expect(injected_rule(selector)).to include(declaration), "#{selector} lacks #{declaration} in the injected CSS"
@@ -573,7 +575,7 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
         [["#profiler-toolbar-toggle", ["width: 22px", "height: var(--pf-bar-h, 44px)", "box-sizing: border-box"]],
          [".profiler-toolbar-container", ["padding-right: 22px"]],
          [".profiler-pinbar", ["min-height: 32px", "gap: 0", "padding: 0 12px 0 10px"]],
-         [".profiler-pin", ["min-height: 32px", "padding: 0 10px"]]].each do |selector, declarations|
+         [".profiler-pin", ["min-height: 31px", "padding: 0 10px"]]].each do |selector, declarations|
           injected = injected_rule(selector.start_with?("#profiler-toolbar-toggle") ? selector : "#profiler-toolbar #{selector}")
           source = scss[/^#{Regexp.escape(selector)} \{(.*?)^\}/m, 1]
           declarations.each do |declaration|

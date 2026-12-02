@@ -276,7 +276,7 @@ module Profiler
             box-sizing: border-box;
             padding-right: 22px;
           }
-          /* The items and links: one row that never wraps; the pin zone is its sibling. */
+          /* The items and links: one row that never wraps; the pin zone is its sibling, always on a row of its own under it. */
           #profiler-toolbar .profiler-toolbar-main {
             display: flex;
             flex: none;
@@ -706,7 +706,7 @@ module Profiler
              --pf-error-fg are the muted and error text colors that keep 4.5:1 on --pf-bg. */
           #profiler-toolbar .profiler-pinbar {
             display: flex;
-            flex: 1 1 320px;
+            flex: 0 0 100%;
             flex-wrap: wrap;
             align-items: stretch;
             align-content: center;
@@ -717,7 +717,6 @@ module Profiler
             padding: 0 12px 0 10px;
             background: var(--pf-bg);
             border-top: 1px solid var(--pf-border);
-            border-left: 1px solid var(--pf-border-s);
           }
           #profiler-toolbar .profiler-pinbar-title {
             display: inline-flex;
@@ -747,7 +746,7 @@ module Profiler
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            min-height: 32px;
+            min-height: 31px;
             padding: 0 10px;
             max-width: 280px;
             box-sizing: border-box;

@@ -23,8 +23,8 @@ afterEach(() => {
   delete window.__PROFILER_PIN_ADAPTER__
 })
 
-// The pin zone has to be a sibling of the row of items: that is what lets it drop to a row of its own
-// when the width runs short, while the items never wrap.
+// The pin zone has to be a sibling of the row of items: that is what lets it sit on a row of its own
+// under them at any width (flex: 0 0 100%), while the items never wrap.
 describe('ToolbarApp layout', () => {
   it('keeps every item and link in one row, and the pin zone next to that row', () => {
     injectPins([{ kind: 'metric', id: 'db.queries' }])
