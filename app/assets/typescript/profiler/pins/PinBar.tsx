@@ -57,6 +57,8 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
   const masked = value !== undefined && containsMask(value)
   const overridden = Object.prototype.hasOwnProperty.call(env.overrides, name)
   const writeMode = env.editor === 'write'
+  // The text for screen readers that replaces the visual badge of an overridden variable.
+  const overriddenId = `pf-overridden-${name}`
   const writable = writeMode && env.writable.includes(name)
   const editable = loaded && defined && !masked && writable && !env.stale
   const resettable = overridden && writable && !env.stale
@@ -168,6 +170,7 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
         aria-checked={value === 'true'}
         aria-disabled={busy ? 'true' : undefined}
         aria-label={`${name}`}
+        aria-describedby={overridden ? overriddenId : undefined}
         class={`profiler-pin-switch${value === 'true' ? ' is-on' : ''}`}
         onClick={() => { if (!busy) apply(value === 'true' ? 'false' : 'true') }}
         onBlur={() => { if (!busy) setError(null) }}
@@ -184,6 +187,7 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
         class="profiler-pin-value profiler-pin-edit"
         title="Edit the value"
         aria-label={`Edit ${name}`}
+        aria-describedby={overridden ? overriddenId : undefined}
         onClick={() => { setDraft(value!); setError(null); setEditing(true) }}
         onBlur={() => { if (!busy) setError(null) }}
       >
@@ -195,23 +199,27 @@ function EnvChip({ name, env, onRemove }: { name: string; env: EnvVars; onRemove
   }
 
   const absent = loaded && !defined
+  // A value that is there but cannot be changed from the bar (not hidden, not out of date).
+  const readOnly = loaded && defined && !masked && !env.stale && !writable
   return (
     <span class={`profiler-pin profiler-pin--env${absent ? ' is-absent' : ''}${overridden ? ' is-overridden' : ''}${error ? ' has-error' : ''}${env.stale ? ' is-stale' : ''}`} title={title}>
+      {overridden && <span class="profiler-pin-dot" aria-hidden="true" />}
       <span class="profiler-pin-label">{name}</span>
+      {overridden && <span class="profiler-pin-sr" id={overriddenId}>overridden</span>}
       {body}
+      {readOnly && <span class="profiler-pin-tag">read only</span>}
       {env.stale && loaded && (
         <button type="button" class="profiler-pin-refresh" aria-label={`Refresh ${name}`} title="Out of date, read it again" onClick={() => { env.refresh() }}>
           <span aria-hidden="true">⟳</span>
         </button>
       )}
-      {overridden && <span class="profiler-pin-badge">overridden</span>}
       {resettable && !editing && (
         <button type="button" class="profiler-pin-reset" aria-label={`Reset ${name} to its original value`} title="Reset to the original value" disabled={busy} onClick={reset}>
           <span aria-hidden="true">↺</span>
         </button>
       )}
       <RemoveButton label={name} onRemove={onRemove} />
-      {error && <span class="profiler-pin-error" role="alert">{error}</span>}
+      {error && <span class="profiler-pin-error" role="alert" title={error}>{error}</span>}
     </span>
   )
 }
@@ -222,15 +230,23 @@ function Chips() {
 
   return (
     <div class="profiler-pinbar" role="group" aria-label="Pinned values">
+      <span class="profiler-pinbar-title" aria-hidden="true">Pins</span>
       {pins.map((pin: Pin) => pin.kind === 'env'
         ? <PinsBoundary key={`env:${pin.name}`}><EnvChip name={pin.name} env={env} onRemove={() => store.remove(pin)} /></PinsBoundary>
         : <PinsBoundary key={`metric:${pin.id}`}><MetricChip id={pin.id} onRemove={() => store.remove(pin)} /></PinsBoundary>
       )}
+      <a
+        class="profiler-pinbar-add"
+        href={`/_profiler/profiles/${profile.token}?tab=env`}
+        title="Hover an item of the bar and click its pin icon to pin a value"
+      >
+        + pin
+      </a>
     </div>
   )
 }
 
-// The pins of the bar: one chip per pin, in the order they were added. It sits next to the
+// The pins of the bar: one flat cell per pin, in the order they were added. It sits next to the
 // toolbar items, never inside one, so its fields are not under an anchor or a hover panel.
 export function PinBar() {
   return <PinsBoundary><Chips /></PinsBoundary>

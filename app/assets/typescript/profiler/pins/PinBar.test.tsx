@@ -555,3 +555,87 @@ describe('events that start in the chip field', () => {
     expect(onPage).not.toHaveBeenCalled()
   })
 })
+
+describe('flat pin zone', () => {
+  it('titles the zone, and ends it with a link to the Env tab of the profile', async () => {
+    injectPins([{ kind: 'env', name: 'PLAIN' }, { kind: 'metric', id: 'db.queries' }])
+    const { container } = mount()
+    await screen.findByText('abc')
+    const group = container.querySelector('.profiler-pinbar')!
+    expect(group.firstElementChild!.textContent).toBe('Pins')
+    // The title is decoration: the group has its own accessible name.
+    expect(group.firstElementChild!.getAttribute('aria-hidden')).toBe('true')
+    const add = group.lastElementChild as HTMLAnchorElement
+    expect(add.tagName).toBe('A')
+    expect(add.textContent).toBe('+ pin')
+    expect(add.getAttribute('href')).toBe('/_profiler/profiles/t?tab=env')
+  })
+
+  it('keeps the actions in the pin and in the tab order: only the style folds them away', async () => {
+    api.getEnvVars.mockResolvedValue(envAnswer({ overrides: { PLAIN: { value: 'abc', original: 'orig' } } }))
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    const { container } = mount()
+    await screen.findByText('abc')
+    const pin = container.querySelector('.profiler-pin')!
+    for (const name of ['Reset PLAIN to its original value', 'Unpin PLAIN']) {
+      const button = screen.getByRole('button', { name }) as HTMLButtonElement
+      expect(pin.contains(button)).toBe(true)
+      expect(button.tabIndex).toBe(0)
+      expect(button.disabled).toBe(false)
+    }
+  })
+
+  it('says overridden to screen readers with no visible badge, and ties it to the value control', async () => {
+    api.getEnvVars.mockResolvedValue(envAnswer({ overrides: { PLAIN: { value: 'abc', original: 'orig' } } }))
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    const { container } = mount()
+    const edit = await screen.findByRole('button', { name: 'Edit PLAIN' })
+    expect(container.querySelector('.profiler-pin-badge')).toBeNull()
+    expect(container.querySelector('.profiler-pin-dot')!.getAttribute('aria-hidden')).toBe('true')
+    const hidden = container.querySelector('.profiler-pin-sr')!
+    expect(hidden.textContent).toBe('overridden')
+    expect(edit.getAttribute('aria-describedby')).toBe(hidden.id)
+  })
+
+  it('has no override text nor dot for a variable that was not overridden', async () => {
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    const { container } = mount()
+    await screen.findByText('abc')
+    expect(container.querySelector('.profiler-pin-sr')).toBeNull()
+    expect(container.querySelector('.profiler-pin-dot')).toBeNull()
+  })
+
+  it('tags a value it cannot change as read only, in read mode and for a name outside the allow list', async () => {
+    api.getEnvVars.mockResolvedValue(envAnswer({ editor: 'read', writable: [] }))
+    injectPins([{ kind: 'env', name: 'PLAIN' }])
+    const read = mount('read')
+    await screen.findByText('abc')
+    expect(read.container.querySelector('.profiler-pin-tag')!.textContent).toBe('read only')
+    cleanup()
+
+    api.getEnvVars.mockResolvedValue(envAnswer())
+    injectPins([{ kind: 'env', name: 'LOCKED' }])
+    const locked = mount()
+    await screen.findByText('x')
+    expect(locked.container.querySelector('.profiler-pin-tag')!.textContent).toBe('read only')
+  })
+
+  it('does not tag an editable value, a metric, or a variable that is not set', async () => {
+    injectPins([{ kind: 'env', name: 'PLAIN' }, { kind: 'metric', id: 'db.queries' }, { kind: 'env', name: 'MISSING' }])
+    const { container } = mount()
+    await screen.findByText('not set')
+    expect(container.querySelector('.profiler-pin-tag')).toBeNull()
+  })
+
+  it('puts the error message inside the pin that failed, as an alert', async () => {
+    api.updateEnvVar.mockRejectedValue(refusal(422, { error: 'Refused' }))
+    injectPins([{ kind: 'env', name: 'FLAG' }])
+    const { container } = mount()
+    fireEvent.click(await screen.findByRole('switch', { name: 'FLAG' }))
+    const alert = await screen.findByRole('alert')
+    const pin = container.querySelector('.profiler-pin')!
+    expect(pin.classList.contains('has-error')).toBe(true)
+    expect(pin.contains(alert)).toBe(true)
+    expect(alert.classList.contains('profiler-pin-error')).toBe(true)
+  })
+})

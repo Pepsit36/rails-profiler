@@ -46,9 +46,30 @@ matching tab of the profile. An item only appears when its collector has somethi
 | **MAIL** | Mails sent, `+1q` for mails queued with `deliver_later`, ▲ for failed ones |
 | **ENV** | Number of `ENV` variables |
 
-The **Profiler** link at the right opens the profile list at `/_profiler`; the arrow beside it
-collapses the toolbar, which stays collapsed on the next pages (the choice is kept in
-`localStorage`).
+The **Profiler** link at the right opens the profile list at `/_profiler`.
+
+**The handle.** The right edge of the bar is a handle, 22 px wide and as high as the bar (44 px
+without pins, the whole height when the pin zone has a row of its own), with a hairline on its
+left and the colors of the bar. It holds one icon, a panel with a pane on its right and a chevron in
+it. A click on it, or Alt+P (Option+P on macOS), collapses the bar, and the choice is kept in
+`localStorage` for the next pages. On hover and on keyboard focus the handle widens to 30 px (no
+animation with `prefers-reduced-motion`), the icon turns amber and, on focus, an amber ring runs
+inside it. A tooltip above it says "Collapse the bar" and `Alt+P`, on hover and on focus, not only
+as a `title`. It is a button with `aria-label` ("Collapse the bar", then "Open the bar"),
+`aria-expanded` and `aria-keyshortcuts="Alt+P"`. The cells of the bar keep 22 px free on the right,
+so that nothing is covered. It is 16 x 14 px: the chevron is 2 px wide and small, but readable.
+
+**The tab.** Collapsed, the bar slides out and what is left is a tab, 22 x 56 px, at the bottom
+right of the page, with the logo of the profiler and a status dot above it. A click, Enter or
+Alt+P opens the bar again. The dot reads the profile the bar already holds, with the rule of the
+alert dot of the browser extension's page bar: **red** when the page request, or one of its XHR
+requests, answered 4xx or 5xx, or when a job it started failed; **orange** when the page took 500 ms
+or more (the red threshold of the duration item) or ran slow queries (`slow_queries`, counted against
+the slow query threshold of the gem); **green** otherwise. The bundle stays mounted while the bar is
+collapsed and keeps its profile up to date (jobs finishing, XHR requests), so the dot follows. The
+accessible name of the tab carries it: "Open the bar (errors)" or "Open the bar (slow)". Until
+the profile is loaded, and when it cannot be, the tab has no dot. When the inline script is blocked
+by a Content Security Policy, the behavior is the one of before: the bundle collapses the bar itself.
 
 The toolbar updates itself when its profile is saved again after the page was sent, for instance
 when an outgoing HTTP request started in a background thread finishes, or when the page makes
@@ -155,26 +176,49 @@ that opening is the only thing that asks for the variables. The Env tab of the d
 
 ### Pins
 
-A pin keeps a value in view in the bar, after the items, in a zone of its own. Two kinds:
+A pin keeps a value in view in the bar, after the items, in a zone of its own. The zone has the same
+grammar as the bar above it: cells of text separated by vertical hairlines, no pills, a background a
+shade apart from the bar (`--pf-bg`; darker in the dark theme, lighter in the light one), 32 px high.
+A discreet `PINS` label in small capitals opens it, and a `+ pin` link closes it at the right (it
+opens the Env tab of the profile; a pin is made by the icon of a value in the hover panel of its
+item). Two kinds:
 
 - **Numbers the toolbar already shows**, read only: status, duration, allocations, SQL queries, SQL
   time, slow queries, XHR, XHR time, events, views, cache hit rate, outbound HTTP, outbound HTTP
   time, logs and jobs. Each has a pin icon on its row in the hover panel of the item. A pinned
   number takes the value of the profile of the page being displayed, so it changes on every page.
-  When that profile does not carry it, the chip is greyed with a dash.
+  When that profile does not carry it, the pin is greyed with a dash.
 - **`ENV` variables**, from the Env panel.
 
-Gestures: the pin icon pins, then unpins (it is filled while pinned); the cross of a chip removes
-it. Pins are kept in order of addition, without duplicate, 24 at most. The icons and the filter
+Gestures: the pin icon pins, then unpins (it is filled while pinned). The actions of a pin, restore
+the original value and remove it, show when the pin is hovered **or holds the keyboard focus** (Tab
+reaches them even while they are folded away), and stay visible on a screen without hover
+(`@media (hover: none)`); there are no permanent crosses. Every control of a pin is at least 24 px
+high. Pins are kept in order of addition, without duplicate, 24 at most. The icons and the filter
 field of the panels do not follow the link of the item: clicks, middle clicks, presses and drags
 that start there are stopped. At the 24 pins limit the pin icons of the unpinned values are
 `aria-disabled` and swallow the click. Known limit: the hover panels open with the pointer only, so
-the icons in them cannot be reached with the keyboard; the chips themselves, outside any panel,
+the icons in them cannot be reached with the keyboard; the pins themselves, outside any panel,
 can (Tab, Enter, Escape).
 
-When the bar is too narrow for the pins after the items, the pin zone drops to a row of its own under
-the items and the chips wrap. Tab order: the items, Health, Profiler, then the pins (before, the pins
-sat between ENV and Health).
+States of a pin:
+
+| State | Look | For a screen reader |
+|-------|------|---------------------|
+| overridden (environment variable changed by the profiler) | a small amber dot before the label | the text "overridden", tied to the value control by `aria-describedby` |
+| read only (`:read` mode, or a name outside the allowlist) | a discreet "read only" tag | the text of the tag |
+| error (a refused edit or reset) | a 2 px red line under the pin and the message beside the value | `role="alert"` |
+| out of date (a read failed after a successful write) | the value in italics, a dotted red line under the pin, and the refresh button, always visible | "may be out of date" in the tooltip, `aria-label` of the button |
+| not set (variable missing, or a number the profile does not carry) | greyed, italics, "not set" or a dash | the text |
+| slow number | the alert color of the value, in regular weight, no background | the text |
+
+The pin zone is always on a row of its own under the items, at any width (`flex: 0 0 100%`): the row
+of items stays 44 px high with or without pins, and the zone is 32 px high (31 px cells under a 1 px hairline) while the pins fit on one
+line. Only when they do not (about 480 px with four pins) do the pins wrap among themselves and the
+zone grows, without stretching the row of items. Tab order: the items, Health, Profiler, then the pins and the `+ pin`
+link, and the handle last (before, the pins sat between ENV and Health). On a narrow window the
+items of the bar can go beyond the screen (at 800 px and at 480 px, with many items): the bar does not
+wrap them or scroll, a known limit; the pin zone and the handle stay in view.
 
 Environment pins, by `config.env_editor`:
 
@@ -184,19 +228,19 @@ Environment pins, by `config.env_editor`:
 | `:read` | shown | value visible, no edit, no reset |
 | `:write` | shown | editable when the name is in `config.env_write_allowlist` (or when it is not set) |
 
-In `:write`, a click on the value opens a field in the chip: Enter applies at once, without
+In `:write`, a click on the value opens a field in the pin: Enter applies at once, without
 confirmation, Escape cancels. A value that is exactly `true` or `false` is a switch instead (nothing
-else is read as a boolean: `True` and `1` stay text). The chip shows the value after the server's
+else is read as a boolean: `True` and `1` stay text). The pin shows the value after the server's
 answer, so a refusal (403, 422, network) leaves the previous value and shows a short message. An
-empty value is refused in the chip because the API would delete the variable; delete from the Env
-tab. A variable overridden by the profiler carries an "overridden" mark and a button that restores
-its original value. A hidden value (`[FILTERED]`), or any value that contains that text, is shown as
+empty value is refused in the pin because the API would delete the variable; delete from the Env
+tab. A variable overridden by the profiler carries an amber dot (and the text "overridden" for
+screen readers) and a button that restores its original value. A hidden value (`[FILTERED]`), or any value that contains that text, is shown as
 it comes and cannot be edited, and a draft that contains it is never sent. A name
 outside the allowlist is read only, and a name missing from the environment shows "not set", greyed.
 The values are read when the toolbar mounts, after each edit or reset and when the window regains
-focus, never by polling. When a read fails after a successful write (or at any later time), the chip
-keeps the value it has, gets a dashed border and a "may be out of date" tooltip, and offers neither
-edit nor reset until a read succeeds: the refresh button of the chip or the next focus of the window
+focus, never by polling. When a read fails after a successful write (or at any later time), the pin
+keeps the value it has, gets a dotted line and a "may be out of date" tooltip, and offers neither
+edit nor reset until a read succeeds: the refresh button of the pin or the next focus of the window
 reads again. After a refusal the focus returns to the field, and the message goes away when the field
 loses it; Escape and an applied Enter return the focus to the value. A 403 only means `:off` when its
 body says `"editor": "off"`; any other refusal is an error, and the answer is asked again later. What
