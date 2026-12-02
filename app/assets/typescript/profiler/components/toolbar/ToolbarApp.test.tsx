@@ -64,3 +64,27 @@ describe('ToolbarApp layout', () => {
     expect(bar.getAttribute('style')).toBeNull()
   })
 })
+
+// The collapsed tab shows the status of the page: the bar reports it to the bundle, which owns the handle.
+describe('ToolbarApp status for the collapsed tab', () => {
+  const states: string[] = []
+  const listen = (e: Event) => states.push((e as CustomEvent).detail)
+  beforeEach(() => { states.length = 0; window.addEventListener('profiler:toolbar-state', listen) })
+  afterEach(() => window.removeEventListener('profiler:toolbar-state', listen))
+
+  it('reports warning for a profile with slow queries (the sample profile has one)', () => {
+    render(<ToolbarApp profile={{ ...makeProfile('write'), duration: 12 } as any} token="t" />)
+    expect(states).toEqual(['warning'])
+  })
+
+  it('reports error when the page failed, and again when the profile changes', () => {
+    const { rerender } = render(<ToolbarApp profile={{ ...makeProfile('write'), status: 500 } as any} token="t" />)
+    expect(states).toEqual(['error'])
+    rerender(<ToolbarApp profile={{ ...makeProfile('write'), status: 500 } as any} token="t" />)
+    expect(states).toEqual(['error'])
+    const clean = makeProfile('write') as any
+    clean.collectors_data.database.slow_queries = 0
+    rerender(<ToolbarApp profile={clean} token="t" />)
+    expect(states).toEqual(['error', 'ok'])
+  })
+})

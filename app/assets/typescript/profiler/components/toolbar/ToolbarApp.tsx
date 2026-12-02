@@ -1,3 +1,4 @@
+import { useEffect } from 'preact/hooks'
 import { Profile, DatabaseData, AjaxData, PerformanceData, ViewData, CacheData, DumpData, HttpData, LogData, ExceptionData, RoutesData, I18nData, EnvData, MailerData } from '../../dashboard/types'
 import { ToolbarItem } from './ToolbarItem'
 import { RequestPanel } from './panels/RequestPanel'
@@ -19,6 +20,7 @@ import { PinButton } from '../../pins/PinButton'
 import { PinBar } from '../../pins/PinBar'
 import { PinsProvider, usePinsContext } from '../../pins/PinsContext'
 import { statusClass, durationClass } from '../../pins/metrics'
+import { TOOLBAR_STATE_EVENT, toolbarState } from '../../toolbar-handle'
 import { allocatedObjects, formatAllocations, ALLOCATIONS_HINT } from '../../dashboard/utils'
 
 interface Props {
@@ -45,6 +47,12 @@ export function ToolbarApp({ profile, token }: Props) {
 
 function ToolbarItems({ profile, token }: Props) {
   const { env } = usePinsContext()
+  // The collapsed tab shows the status of the page: the bundle stays mounted and keeps the profile
+  // up to date while the bar is out of sight, so the dot follows the page and its jobs.
+  const state = toolbarState(profile)
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(TOOLBAR_STATE_EVENT, { detail: state }))
+  }, [state])
   const cd = profile.collectors_data || {}
   const requestData = cd['request'] as Record<string, any> | undefined
   const dbData = cd['database'] as DatabaseData | undefined

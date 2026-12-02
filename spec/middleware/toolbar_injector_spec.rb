@@ -337,6 +337,8 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
       css = described_class.toolbar_styles.gsub(%r{/\*.*?\*/}m, "")
       # Keyframe steps (from, to, 40%) are not selectors of the page.
       blocks = css.gsub(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/m, "")
+      # A media query wraps scoped rules: its own prelude is not a selector.
+      blocks = blocks.gsub(/@media[^{]*\{/, "")
       selectors = blocks.scan(/([^{}]+)\{/).flatten.flat_map { |list| list.split(",") }.map(&:strip).reject(&:empty?)
       scoped = /\A(?:#profiler-toolbar(?:-toggle)?|\.profiler-root)(?![\w-])/
 
@@ -441,6 +443,224 @@ RSpec.describe Profiler::Middleware::ToolbarInjector do
             expect(scss_rule(selector)).to include(declaration), "#{selector} lacks #{declaration} in _toolbar.scss"
             expect(injected_rule(selector)).to include(declaration), "#{selector} lacks #{declaration} in the injected CSS"
           end
+        end
+      end
+    end
+
+    describe "handle and tab" do
+      let(:root) { File.expand_path("../..", __dir__) }
+      let(:css) { described_class.toolbar_styles.gsub(%r{/\*.*?\*/}m, "") }
+      let(:scss) { File.read(File.join(root, "app/assets/stylesheets/profiler/_toolbar.scss")) }
+      let(:variables) { File.read(File.join(root, "app/assets/stylesheets/profiler/_variables.scss")) }
+      let(:html) { described_class.new(["<html><body></body></html>"], token).inject.join }
+      let(:button) { html[/<button id="profiler-toolbar-toggle".*?<\/button>/m] }
+
+      # A selector list is matched whatever white space follows its commas.
+      def injected_rule(selector)
+        pattern = selector.split(/,\s*/).map { |part| Regexp.escape(part) }.join(",\\s*")
+        css[/(?:\A|\})\s*#{pattern}\s*\{(.*?)\}/m, 1]
+      end
+
+      it "renders the handle as a real button that names itself, says whether the bar is open and has no text glyph" do
+        expect(button).to include('type="button"')
+        expect(button).to include('aria-label="Collapse the bar"')
+        expect(button).to include('aria-expanded="true"')
+        expect(button).to include('aria-keyshortcuts="Alt+P"')
+        expect(button).not_to include("title=")
+        expect(button).not_to include("&#9654;")
+      end
+
+      it "draws the panel icon at 16 x 14 with a 1.5 stroke and the logo as inline SVG, with no external image" do
+        icon = button[/<svg class="profiler-toggle-icon".*?<\/svg>/m]
+
+        expect(icon).to include('width="16" height="14"')
+        expect(icon).to include('stroke-width="1.5"')
+        expect(icon).to include('stroke-linecap="round"')
+        expect(icon).to include('aria-hidden="true"')
+        expect(button).to match(/<svg class="profiler-toggle-logo"[^>]*viewBox="24 32 80 64"/)
+        expect(button).not_to match(/<img|url\(/)
+      end
+
+      it "has a status dot and a tooltip with the shortcut for both states, hidden from the accessibility tree" do
+        expect(button).to include('<span class="profiler-toggle-dot" aria-hidden="true"></span>')
+        tip = button[/<span class="profiler-toggle-tip".*<\/span>\s*<\/button>/m]
+        expect(tip).to include('aria-hidden="true"')
+        expect(tip).to include("Collapse the bar")
+        expect(tip).to include("Open the bar")
+        expect(tip).to include("<kbd>Alt+P</kbd>")
+      end
+
+      it "tells the collapsed state to assistive technology from the inline script, with no new inline style" do
+        script = html[/<script>\(function\(\)\{function g.*?<\/script>/m]
+
+        expect(script).to include("tog.setAttribute('aria-label','Open the bar')")
+        expect(script).to include("tog.setAttribute('aria-expanded','false')")
+        expect(html.scan(/<[a-z]+[^>]*\sstyle=/)).to eq([])
+      end
+
+      it "gives the inline script and style the nonce, and the handle none of its own" do
+        nonced = described_class.new(["<html><body></body></html>"], token, "n0nce").inject.join
+
+        expect(nonced).to match(/<script nonce="n0nce">\(function\(\)\{function g/)
+        expect(nonced).to include('<style nonce="n0nce">')
+        expect(nonced[/<button id="profiler-toolbar-toggle".*?<\/button>/m]).not_to include("nonce")
+      end
+
+      it "makes the handle the right edge of the bar: 22px wide, as high as the bar, hairline on its left, flat" do
+        handle = injected_rule("#profiler-toolbar-toggle")
+
+        expect(handle).to include("width: 22px")
+        expect(handle).to include("height: var(--pf-bar-h, 44px)")
+        expect(handle).to include("border-left: 1px solid var(--pf-border-s)")
+        expect(handle).to include("background: var(--pf-surface)")
+        expect(handle).to include("box-shadow: none")
+        expect(handle).not_to match(/gradient/)
+        toggle_rules = css.scan(/#profiler-toolbar-toggle[^{]*\{([^}]*)\}/).flatten.join
+        expect(toggle_rules).not_to match(/gradient|box-shadow:\s*+(?!none)/)
+      end
+
+      it "widens the handle to 30px on hover and on keyboard focus, amber on the raised background, with an inner ring" do
+        hover = injected_rule("#profiler-toolbar-toggle:hover, #profiler-toolbar-toggle:focus-visible")
+        ring = injected_rule("#profiler-toolbar-toggle:focus-visible")
+
+        expect(hover).to include("width: 30px")
+        expect(hover).to include("color: var(--pf-amber)")
+        expect(hover).to include("background: var(--pf-raised)")
+        expect(ring).to include("outline: 2px solid var(--pf-amber)")
+        expect(ring).to include("outline-offset: -2px")
+        expect(injected_rule("#profiler-toolbar-toggle")).to include("transition: width 160ms")
+      end
+
+      it "turns the handle into a 22 x 56 tab with a 6px top left corner when collapsed" do
+        tab = injected_rule('#profiler-toolbar-toggle[data-collapsed="true"]')
+
+        expect(tab).to include("height: 56px")
+        expect(tab).to include("border-radius: 6px 0 0 0")
+        expect(tab).to include("border-top: 1px solid var(--pf-border-s)")
+        expect(injected_rule('#profiler-toolbar-toggle[data-collapsed="true"] .profiler-toggle-logo')).to include("display: block")
+        expect(injected_rule('#profiler-toolbar-toggle[data-collapsed="true"] .profiler-toggle-icon')).to include("display: none")
+      end
+
+      it "shows the dot only on the tab and only once a state is known, in the success, warning and error colors" do
+        expect(injected_rule("#profiler-toolbar-toggle .profiler-toggle-dot")).to include("width: 6px", "height: 6px", "display: none")
+        expect(injected_rule('#profiler-toolbar-toggle[data-collapsed="true"][data-state] .profiler-toggle-dot')).to include("display: block")
+        {"ok" => "success", "warning" => "warning", "error" => "error"}.each do |state, color|
+          expect(injected_rule(%(#profiler-toolbar-toggle[data-state="#{state}"] .profiler-toggle-dot))).to include("background: var(--pf-#{color})")
+        end
+      end
+
+      it "shows the tooltip on focus as well as on hover" do
+        expect(css).to match(/#profiler-toolbar-toggle:hover \.profiler-toggle-tip,\s*#profiler-toolbar-toggle:focus-visible \.profiler-toggle-tip\s*\{\s*opacity: 1/)
+      end
+
+      it "drops the transitions of the handle and the tip under prefers-reduced-motion" do
+        reduced = css[/@media \(prefers-reduced-motion: reduce\)\s*\{\s*#profiler-toolbar-toggle.*?\}\s*\}/m]
+
+        expect(reduced).to include("transition: none")
+        expect(reduced).to include(".profiler-toggle-tip")
+      end
+
+      it "leaves room for the handle: the bar goes to the edge and its rows keep 22px on the right" do
+        bar = css[/(?:\A|\})\s*#profiler-toolbar\s*\{(.*?)\}/m, 1]
+        container = injected_rule("#profiler-toolbar .profiler-toolbar-container")
+
+        expect(bar).to match(/right:\s*0;/)
+        expect(container).to include("padding-right: 22px")
+        expect(container).to include("box-sizing: border-box")
+      end
+
+      it "keeps the dashboard stylesheet in step with the handle, the tab and the pin zone" do
+        [["#profiler-toolbar-toggle", ["width: 22px", "height: var(--pf-bar-h, 44px)", "box-sizing: border-box"]],
+         [".profiler-toolbar-container", ["padding-right: 22px"]],
+         [".profiler-pinbar", ["min-height: 32px", "gap: 0", "padding: 0 12px 0 10px"]],
+         [".profiler-pin", ["min-height: 32px", "padding: 0 10px"]]].each do |selector, declarations|
+          injected = injected_rule(selector.start_with?("#profiler-toolbar-toggle") ? selector : "#profiler-toolbar #{selector}")
+          source = scss[/^#{Regexp.escape(selector)} \{(.*?)^\}/m, 1]
+          declarations.each do |declaration|
+            expect(source).to include(declaration), "#{selector} lacks #{declaration} in _toolbar.scss"
+            expect(injected).to include(declaration), "#{selector} lacks #{declaration} in the injected CSS"
+          end
+        end
+        ['&[data-collapsed="true"]', "height: 56px", "border-radius: 6px 0 0 0", "width: 30px", "@media (hover: none)",
+         "@media (prefers-reduced-motion: reduce)", ".profiler-pin:focus-within .profiler-pin-remove"].each do |piece|
+          expect(scss).to include(piece)
+        end
+        expect(css).to include("@media (hover: none)")
+        expect(css).to include(".profiler-pin:focus-within .profiler-pin-remove")
+      end
+
+      it "folds the pin actions away only by style: visible on hover, on focus, without hover, and the refresh always" do
+        folded = injected_rule("#profiler-toolbar .profiler-pin-remove, #profiler-toolbar .profiler-pin-reset, #profiler-toolbar .profiler-pin-refresh")
+        shown = css[/#profiler-toolbar \.profiler-pin:hover \.profiler-pin-remove,.*?\{(.*?)\}/m, 1]
+        touch = css[/@media \(hover: none\)\s*\{(.*?\})\s*\}/m, 1]
+
+        expect(folded).to include("width: 0", "opacity: 0")
+        expect(folded).not_to match(/display:\s*none|visibility:\s*hidden/)
+        expect(shown).to include("width: 24px", "opacity: 1")
+        expect(css).to match(/\.profiler-pin:focus-within \.profiler-pin-reset/)
+        expect(css).to match(/\.profiler-pin-refresh\s*\{\s*width: 24px/)
+        expect(touch).to include("width: 24px", "opacity: 1")
+      end
+
+      it "gives every pin control at least 24px to hit" do
+        expect(css).to match(/\.profiler-pin-edit,\s*#profiler-toolbar \.profiler-pin-switch \{[^}]*min-height: 24px/)
+        expect(css).to match(/\.profiler-pinbar-add \{[^}]*min-height: 24px/)
+        expect(css).to match(/\.profiler-pin-input \{[^}]*min-height: 24px/)
+        expect(injected_rule("#profiler-toolbar .profiler-pin-remove, #profiler-toolbar .profiler-pin-reset, #profiler-toolbar .profiler-pin-refresh")).to include("height: 24px")
+      end
+
+      describe "contrast" do
+        def hex_to_luminance(hex)
+          channels = hex.delete("#").scan(/../).map { |c| c.to_i(16) / 255.0 }
+          r, g, b = channels.map { |v| v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055)**2.4 }
+          (0.2126 * r) + (0.7152 * g) + (0.0722 * b)
+        end
+
+        def ratio(foreground, background)
+          light, dark = [hex_to_luminance(foreground), hex_to_luminance(background)].sort.reverse
+          (light + 0.05) / (dark + 0.05)
+        end
+
+        let(:full_css) { described_class.toolbar_styles }
+        let(:themes) do
+          {"dark" => full_css[/\.profiler-root\s*\{(.*?)\}/m, 1],
+           "light" => full_css[/\.profiler-root\[data-theme="light"\]\s*\{(.*?)\}/m, 1]}.transform_values do |block|
+            block.scan(/--pf-([\w-]+):\s*(#[0-9a-fA-F]{6})/).to_h
+          end
+        end
+
+        it "keeps 4.5:1 for the texts of the pin zone, the tooltip and the tab, in both themes" do
+          pairs = {"dim" => %w[bg surface raised], "error-fg" => %w[bg], "text" => %w[bg raised], "amber" => %w[bg],
+                   "success" => %w[bg], "warning" => %w[bg]}
+          themes.each do |theme, colors|
+            pairs.each do |foreground, backgrounds|
+              backgrounds.each do |background|
+                expect(ratio(colors.fetch(foreground), colors.fetch(background))).to be >= 4.5,
+                                                                                    "#{theme}: #{foreground} on #{background}"
+              end
+            end
+          end
+        end
+
+        it "keeps 3:1 for the icon, the logo and the dot against what they sit on, in both themes" do
+          themes.each do |theme, colors|
+            %w[surface raised].each do |background|
+              %w[dim amber].each do |foreground|
+                expect(ratio(colors.fetch(foreground), colors.fetch(background))).to be >= 3, "#{theme}: #{foreground} on #{background}"
+              end
+            end
+            %w[success warning error].each do |dot|
+              expect(ratio(colors.fetch(dot), colors.fetch("surface"))).to be >= 3, "#{theme}: #{dot} dot"
+            end
+          end
+        end
+
+        it "gives the dashboard stylesheet the same two new text colors as the injected one" do
+          dashboard = variables.scan(/--profiler-(text-dim|error-fg):\s*(#[0-9a-fA-F]{6})/)
+
+          expect(dashboard.map(&:last)).to eq([themes["dark"]["dim"], themes["dark"]["error-fg"],
+                                               themes["light"]["dim"], themes["light"]["error-fg"],
+                                               themes["light"]["dim"], themes["light"]["error-fg"]])
         end
       end
     end

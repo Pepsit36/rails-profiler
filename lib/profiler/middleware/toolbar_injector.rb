@@ -171,8 +171,13 @@ module Profiler
           #{ajax_interceptor_script}
           <style#{nonce_attr}>#{self.class.toolbar_styles}</style>
           <div id="profiler-toolbar" class="profiler-root" data-token="#{ERB::Util.html_escape(@token)}"></div>
-          <button id="profiler-toolbar-toggle" class="profiler-root" title="Toggle profiler (Alt+P)"><span class="profiler-toggle-icon">&#9654;</span></button>
-          <script#{nonce_attr}>(function(){function g(k){try{return localStorage.getItem(k)}catch(e){return null}}var c=g('profiler-toolbar-collapsed')==='true',t=g('profiler-theme'),theme=t==='light'?'light':t==='dark'?'dark':(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'),el=document.getElementById('profiler-toolbar'),tog=document.getElementById('profiler-toolbar-toggle');if(c){el.style.cssText='animation:none!important;transform:translateX(calc(100% + 44px))';tog.dataset.collapsed='true';}el.setAttribute('data-theme',theme);tog.setAttribute('data-theme',theme);})();</script>
+          <button id="profiler-toolbar-toggle" class="profiler-root" type="button" aria-label="Collapse the bar" aria-expanded="true" aria-keyshortcuts="Alt+P">
+            <span class="profiler-toggle-dot" aria-hidden="true"></span>
+            <svg class="profiler-toggle-icon" viewBox="0 0 16 14" width="16" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="1" width="14" height="12" rx="2.5"/><path d="M8.5 1v12"/><path d="M10.7 4.8l2.2 2.2-2.2 2.2"/></svg>
+            <svg class="profiler-toggle-logo" viewBox="24 32 80 64" width="16" height="13" aria-hidden="true" focusable="false"><g fill="currentColor"><rect x="24" y="32" width="80" height="16"/><rect x="32" y="56" width="40" height="16"/><rect x="48" y="80" width="48" height="16"/></g></svg>
+            <span class="profiler-toggle-tip" aria-hidden="true"><span class="profiler-toggle-tip-close">Collapse the bar</span><span class="profiler-toggle-tip-open">Open the bar</span><kbd>Alt+P</kbd></span>
+          </button>
+          <script#{nonce_attr}>(function(){function g(k){try{return localStorage.getItem(k)}catch(e){return null}}var c=g('profiler-toolbar-collapsed')==='true',t=g('profiler-theme'),theme=t==='light'?'light':t==='dark'?'dark':(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'),el=document.getElementById('profiler-toolbar'),tog=document.getElementById('profiler-toolbar-toggle');if(c){el.style.cssText='animation:none!important;transform:translateX(calc(100% + 44px))';tog.dataset.collapsed='true';tog.setAttribute('aria-label','Open the bar');tog.setAttribute('aria-expanded','false');}el.setAttribute('data-theme',theme);tog.setAttribute('data-theme',theme);})();</script>
           <script src="#{Profiler::Assets.url("profiler-toolbar.js")}" defer#{nonce_attr}></script>
         HTML
       end
@@ -196,6 +201,7 @@ module Profiler
             --pf-raised:     #131920;
             --pf-text:       #eef2f7;
             --pf-muted:      #4d6170;
+            --pf-dim:        #7d93a4;
             --pf-amber:      #f59e0b;
             --pf-amber-h:    #fbbf24;
             --pf-amber-bg:   rgba(245,158,11,.08);
@@ -203,6 +209,7 @@ module Profiler
             --pf-success:    #22c55e;
             --pf-warning:    #fb923c;
             --pf-error:      #f87171;
+            --pf-error-fg:   #f87171;
             --pf-info:       #60a5fa;
             --pf-border:     rgba(255,255,255,.06);
             --pf-border-s:   rgba(255,255,255,.11);
@@ -217,6 +224,7 @@ module Profiler
             --pf-raised:     #e3ded5;
             --pf-text:       #1c1410;
             --pf-muted:      #8a7a6e;
+            --pf-dim:        #6b5d52;
             --pf-amber:      #b45309;
             --pf-amber-h:    #92400e;
             --pf-amber-bg:   rgba(180,83,9,.07);
@@ -224,13 +232,14 @@ module Profiler
             --pf-success:    #15803d;
             --pf-warning:    #c2410c;
             --pf-error:      #dc2626;
+            --pf-error-fg:   #b91c1c;
             --pf-info:       #1d4ed8;
             --pf-border:     rgba(28,20,16,.08);
             --pf-border-s:   rgba(28,20,16,.18);
           }
           #profiler-toolbar {
             position: fixed;
-            bottom: 0; left: 0; right: 44px;
+            bottom: 0; left: 0; right: 0;
             min-height: 44px;
             background: linear-gradient(180deg, var(--pf-surface) 0%, var(--pf-bg) 100%);
             border-top: 1px solid var(--pf-border-s);
@@ -247,14 +256,6 @@ module Profiler
           }
           @keyframes pfSpin { to { transform: rotate(360deg); } }
           #profiler-toolbar .profiler-spinner { display: inline-block; animation: pfSpin 1s linear infinite; }
-          @keyframes pfPop {
-            0%   { transform: scaleX(1);    }
-            15%  { transform: scaleX(1.18); }
-            40%  { transform: scaleX(0.87); }
-            65%  { transform: scaleX(1.08); }
-            85%  { transform: scaleX(0.97); }
-            100% { transform: scaleX(1);    }
-          }
           /* ── Amber accent line ───────────────────────────────────────────── */
           #profiler-toolbar::before {
             content: '';
@@ -272,6 +273,8 @@ module Profiler
             align-items: stretch;
             align-content: flex-start;
             min-height: 43px;
+            box-sizing: border-box;
+            padding-right: 22px;
           }
           /* The items and links: one row that never wraps; the pin zone is its sibling. */
           #profiler-toolbar .profiler-toolbar-main {
@@ -369,35 +372,98 @@ module Profiler
           #profiler-toolbar .profiler-toolbar-retry:hover:not(:disabled) { color: var(--pf-amber-h); background: var(--pf-amber-bg); }
           #profiler-toolbar .profiler-toolbar-retry:disabled { cursor: default; opacity: .6; }
 
-          /* ── Toggle button (fixed, always visible) ───────────────────────── */
+          /* ── Handle: the edge of the bar, fixed to the right, as high as the bar ──
+             Its height is set by the script (--pf-bar-h) since the bar grows when the pin zone
+             wraps; 44px is the bar without pins. Collapsed, it becomes the tab. */
           #profiler-toolbar-toggle {
             position: fixed;
             bottom: 0; right: 0;
-            width: 44px; height: 44px;
+            box-sizing: border-box;
+            width: 22px;
+            height: var(--pf-bar-h, 44px);
+            margin: 0;
+            padding: 0;
             display: flex; align-items: center; justify-content: center;
             cursor: pointer;
-            background: linear-gradient(180deg, var(--pf-surface) 0%, var(--pf-bg) 100%);
+            background: var(--pf-surface);
             border: none;
-            border-top: 1px solid var(--pf-border-s);
-            border-left: 1px solid var(--pf-border);
-            color: var(--pf-muted);
-            font-family: var(--pf-mono);
-            font-size: 13px;
-            z-index: 1000000;
+            border-left: 1px solid var(--pf-border-s);
             border-radius: 0;
-            transition: color var(--pf-tf), background var(--pf-tf);
+            box-shadow: none;
+            color: var(--pf-dim);
+            font-family: var(--pf-mono);
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1.4;
+            letter-spacing: 0;
+            text-transform: none;
+            z-index: 1000000;
+            transition: width 160ms cubic-bezier(.4,0,.2,1), color var(--pf-tf), background var(--pf-tf);
           }
-          #profiler-toolbar-toggle:hover {
+          #profiler-toolbar-toggle:hover,
+          #profiler-toolbar-toggle:focus-visible {
+            width: 30px;
             color: var(--pf-amber);
-            animation: pfPop 380ms ease-out both;
-            transform: none;
+            background: var(--pf-raised);
           }
-          #profiler-toolbar-toggle .profiler-toggle-icon {
-            display: inline-block;
-            transition: transform 280ms cubic-bezier(.4,0,.2,1);
+          #profiler-toolbar-toggle:focus-visible { outline: 2px solid var(--pf-amber); outline-offset: -2px; }
+          #profiler-toolbar-toggle .profiler-toggle-icon { display: block; flex: none; }
+          #profiler-toolbar-toggle .profiler-toggle-logo { display: none; flex: none; color: var(--pf-amber); }
+          /* The tab: what is left of the bar when it is collapsed. */
+          #profiler-toolbar-toggle[data-collapsed="true"] {
+            height: 56px;
+            border-top: 1px solid var(--pf-border-s);
+            border-radius: 6px 0 0 0;
           }
-          #profiler-toolbar-toggle[data-collapsed="true"] .profiler-toggle-icon {
-            transform: scaleX(-1);
+          #profiler-toolbar-toggle[data-collapsed="true"] .profiler-toggle-icon { display: none; }
+          #profiler-toolbar-toggle[data-collapsed="true"] .profiler-toggle-logo { display: block; }
+          /* Status dot of the tab, set by the bundle from the profile of the page. */
+          #profiler-toolbar-toggle .profiler-toggle-dot {
+            display: none;
+            position: absolute;
+            top: 9px; left: 50%;
+            width: 6px; height: 6px;
+            margin-left: -3px;
+            border-radius: 50%;
+          }
+          #profiler-toolbar-toggle[data-collapsed="true"][data-state] .profiler-toggle-dot { display: block; }
+          #profiler-toolbar-toggle[data-state="ok"] .profiler-toggle-dot { background: var(--pf-success); }
+          #profiler-toolbar-toggle[data-state="warning"] .profiler-toggle-dot { background: var(--pf-warning); }
+          #profiler-toolbar-toggle[data-state="error"] .profiler-toggle-dot { background: var(--pf-error); }
+          /* Tooltip: on hover and on keyboard focus, never on the title attribute alone. */
+          #profiler-toolbar-toggle .profiler-toggle-tip {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 8px);
+            padding: 4px 8px;
+            white-space: nowrap;
+            color: var(--pf-text);
+            background: var(--pf-raised);
+            border: 1px solid var(--pf-border-s);
+            border-radius: 4px;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity var(--pf-tf), visibility var(--pf-tf);
+          }
+          #profiler-toolbar-toggle:hover .profiler-toggle-tip,
+          #profiler-toolbar-toggle:focus-visible .profiler-toggle-tip { opacity: 1; visibility: visible; }
+          #profiler-toolbar-toggle .profiler-toggle-tip-open { display: none; }
+          #profiler-toolbar-toggle[data-collapsed="true"] .profiler-toggle-tip-open { display: inline; }
+          #profiler-toolbar-toggle[data-collapsed="true"] .profiler-toggle-tip-close { display: none; }
+          #profiler-toolbar-toggle .profiler-toggle-tip kbd {
+            margin-left: 8px;
+            padding: 1px 5px;
+            font: inherit;
+            font-size: 10px;
+            color: var(--pf-dim);
+            background: var(--pf-surface);
+            border: 1px solid var(--pf-border-s);
+            border-radius: 3px;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            #profiler-toolbar-toggle,
+            #profiler-toolbar-toggle .profiler-toggle-tip { transition: none; }
           }
 
           /* ── Hoverable wrapper ───────────────────────────────────────────── */
@@ -635,54 +701,109 @@ module Profiler
 
           /* ── Pins ────────────────────────────────────────────────────────────
              Mirrors the PINS section of app/assets/stylesheets/profiler/_toolbar.scss
-             with the --pf-* variables of this stylesheet; a spec keeps the two in step. */
+             with the --pf-* variables of this stylesheet; a spec keeps the two in step.
+             Flat cells like the bar above: text, hairlines, no pills. --pf-dim and
+             --pf-error-fg are the muted and error text colors that keep 4.5:1 on --pf-bg. */
           #profiler-toolbar .profiler-pinbar {
             display: flex;
             flex: 1 1 320px;
             flex-wrap: wrap;
-            align-items: center;
+            align-items: stretch;
             align-content: center;
-            gap: 4px 6px;
+            gap: 0;
             min-width: 0;
-            min-height: 43px;
+            min-height: 32px;
             box-sizing: border-box;
-            padding: 3px 10px;
+            padding: 0 12px 0 10px;
+            background: var(--pf-bg);
+            border-top: 1px solid var(--pf-border);
             border-left: 1px solid var(--pf-border-s);
-            border-right: 1px solid var(--pf-border);
           }
+          #profiler-toolbar .profiler-pinbar-title {
+            display: inline-flex;
+            align-items: center;
+            padding: 0 12px 0 2px;
+            font-size: 9px;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--pf-dim);
+          }
+          #profiler-toolbar .profiler-pinbar-add {
+            display: inline-flex;
+            align-items: center;
+            margin-left: auto;
+            min-height: 24px;
+            align-self: center;
+            padding: 0 6px;
+            font-size: 10px;
+            color: var(--pf-dim);
+            text-decoration: none;
+            white-space: nowrap;
+          }
+          #profiler-toolbar .profiler-pinbar-add:hover { color: var(--pf-text); }
+          #profiler-toolbar .profiler-pinbar-add:focus-visible { outline: 2px solid var(--pf-amber); outline-offset: -2px; }
           #profiler-toolbar .profiler-pin {
             position: relative;
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            padding: 2px 4px 2px 8px;
+            min-height: 32px;
+            padding: 0 10px;
             max-width: 280px;
             box-sizing: border-box;
             white-space: nowrap;
             color: var(--pf-text);
-            background: var(--pf-raised);
-            border: 1px solid var(--pf-border);
-            border-radius: 9999px;
+            background: transparent;
+            border-right: 1px solid var(--pf-border);
+            border-bottom: 2px solid transparent;
           }
-          #profiler-toolbar .profiler-pin.is-absent { opacity: .55; }
-          #profiler-toolbar .profiler-pin.is-absent .profiler-pin-value { font-style: italic; color: var(--pf-muted); }
-          #profiler-toolbar .profiler-pin.is-overridden { border-color: var(--pf-amber-glow); }
-          #profiler-toolbar .profiler-pin.has-error { border-color: var(--pf-error); }
-          #profiler-toolbar .profiler-pin.is-stale { border-style: dashed; border-color: var(--pf-error); }
+          #profiler-toolbar .profiler-pin.is-absent .profiler-pin-label { color: var(--pf-dim); }
+          #profiler-toolbar .profiler-pin.is-absent .profiler-pin-value { font-style: italic; font-weight: 400; color: var(--pf-dim); }
+          #profiler-toolbar .profiler-pin.has-error { max-width: 520px; border-bottom-color: var(--pf-error-fg); }
+          #profiler-toolbar .profiler-pin.is-stale { border-bottom: 2px dotted var(--pf-error-fg); }
+          #profiler-toolbar .profiler-pin.is-stale .profiler-pin-value { font-style: italic; }
           #profiler-toolbar .profiler-pin-label {
             max-width: 120px;
             overflow: hidden;
             text-overflow: ellipsis;
-            color: var(--pf-muted);
+            color: var(--pf-dim);
             font-size: 10px;
           }
           #profiler-toolbar .profiler-pin-value {
             max-width: 120px;
             overflow: hidden;
             text-overflow: ellipsis;
-            font-weight: 600;
+            font-weight: 700;
             font-family: inherit;
-            font-size: inherit;
+            font-size: 11px;
+          }
+          /* A slow value keeps its alert color, without bold. */
+          #profiler-toolbar .profiler-pinbar .profiler-pin-value.profiler-text--error,
+          #profiler-toolbar .profiler-pinbar .profiler-pin-value.profiler-text--warning { font-weight: 400; }
+          #profiler-toolbar .profiler-pinbar .profiler-text--error { color: var(--pf-error-fg) !important; }
+          #profiler-toolbar .profiler-pin-dot {
+            flex: none;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--pf-amber);
+          }
+          #profiler-toolbar .profiler-pin-sr {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+            border: 0;
+          }
+          #profiler-toolbar .profiler-pin-tag {
+            font-size: 9px;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: var(--pf-dim);
           }
           #profiler-toolbar .profiler-pin-edit,
           #profiler-toolbar .profiler-pin-switch,
@@ -717,13 +838,15 @@ module Profiler
           #profiler-toolbar .profiler-pin-reset:disabled,
           #profiler-toolbar .profiler-pin-refresh:disabled,
           #profiler-toolbar .profiler-pin-button:disabled { cursor: not-allowed; opacity: .5; }
+          #profiler-toolbar .profiler-pin-edit,
+          #profiler-toolbar .profiler-pin-switch { display: inline-flex; align-items: center; min-height: 24px; }
           #profiler-toolbar .profiler-pin-edit { border-bottom: 1px dashed var(--pf-border-s); }
           #profiler-toolbar .profiler-pin-edit:hover { color: var(--pf-amber); }
-          #profiler-toolbar .profiler-pin-switch { display: inline-flex; align-items: center; gap: 4px; }
+          #profiler-toolbar .profiler-pin-switch { gap: 4px; }
           #profiler-toolbar .profiler-pin-switch-knob {
             position: relative;
-            width: 22px;
-            height: 12px;
+            width: 18px;
+            height: 10px;
             border-radius: 9999px;
             background: var(--pf-border-s);
             transition: background var(--pf-tf);
@@ -733,18 +856,19 @@ module Profiler
             position: absolute;
             top: 2px;
             left: 2px;
-            width: 8px;
-            height: 8px;
+            width: 6px;
+            height: 6px;
             border-radius: 50%;
             background: var(--pf-text);
             transition: transform var(--pf-tf);
           }
           #profiler-toolbar .profiler-pin-switch.is-on .profiler-pin-switch-knob { background: var(--pf-success); }
-          #profiler-toolbar .profiler-pin-switch.is-on .profiler-pin-switch-knob::after { transform: translateX(10px); }
+          #profiler-toolbar .profiler-pin-switch.is-on .profiler-pin-switch-knob::after { transform: translateX(8px); }
           #profiler-toolbar .profiler-pin-input {
             width: 120px;
             box-sizing: border-box;
             padding: 0 4px;
+            min-height: 24px;
             font: inherit;
             color: var(--pf-text);
             background: var(--pf-surface);
@@ -752,15 +876,8 @@ module Profiler
             border-radius: 3px;
           }
           #profiler-toolbar .profiler-pin-input:focus-visible { outline: 2px solid var(--pf-amber); outline-offset: 1px; }
-          #profiler-toolbar .profiler-pin-badge {
-            color: var(--pf-amber);
-            background: var(--pf-amber-bg);
-            border-radius: 3px;
-            padding: 0 4px;
-            font-size: 9px;
-            text-transform: uppercase;
-            letter-spacing: .04em;
-          }
+          /* Actions: folded away until the pin is hovered or holds the focus; always there on a
+             screen without hover. The refresh stays, it is the way out of a stale value. */
           #profiler-toolbar .profiler-pin-remove,
           #profiler-toolbar .profiler-pin-reset,
           #profiler-toolbar .profiler-pin-refresh {
@@ -769,30 +886,49 @@ module Profiler
             justify-content: center;
             flex-shrink: 0;
             box-sizing: border-box;
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            color: var(--pf-muted);
+            width: 0;
+            height: 24px;
+            margin-left: -5px;
+            overflow: hidden;
+            opacity: 0;
+            color: var(--pf-dim);
             line-height: 1;
+            transition: width 120ms, opacity 120ms, margin-left 120ms;
+          }
+          #profiler-toolbar .profiler-pin:hover .profiler-pin-remove,
+          #profiler-toolbar .profiler-pin:hover .profiler-pin-reset,
+          #profiler-toolbar .profiler-pin:focus-within .profiler-pin-remove,
+          #profiler-toolbar .profiler-pin:focus-within .profiler-pin-reset,
+          #profiler-toolbar .profiler-pin-refresh {
+            width: 24px;
+            margin-left: 0;
+            opacity: 1;
           }
           #profiler-toolbar .profiler-pin-remove:hover,
           #profiler-toolbar .profiler-pin-reset:hover,
           #profiler-toolbar .profiler-pin-refresh:hover { color: var(--pf-text); background: var(--pf-border); }
+          @media (hover: none) {
+            #profiler-toolbar .profiler-pin-remove,
+            #profiler-toolbar .profiler-pin-reset {
+              width: 24px;
+              margin-left: 0;
+              opacity: 1;
+            }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            #profiler-toolbar .profiler-pin-remove,
+            #profiler-toolbar .profiler-pin-reset,
+            #profiler-toolbar .profiler-pin-refresh,
+            #profiler-toolbar .profiler-pin-switch-knob,
+            #profiler-toolbar .profiler-pin-switch-knob::after { transition: none; }
+          }
           #profiler-toolbar .profiler-pin-error {
-            position: absolute;
-            bottom: 100%;
-            left: 0;
-            z-index: 2;
-            margin-bottom: 6px;
-            padding: 2px 6px;
-            max-width: 280px;
-            white-space: normal;
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
             font-size: 10px;
-            color: var(--pf-error);
-            background: var(--pf-surface);
-            border: 1px solid var(--pf-error);
-            border-radius: 3px;
-            box-shadow: 0 4px 12px rgba(0,0,0,.4);
+            color: var(--pf-error-fg);
           }
           #profiler-toolbar .profiler-pin-row { align-items: center; }
           #profiler-toolbar .profiler-pin-button {

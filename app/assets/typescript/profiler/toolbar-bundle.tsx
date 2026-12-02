@@ -4,6 +4,7 @@ import { ToolbarMount } from './components/toolbar/ToolbarMount'
 import { ToolbarErrorBoundary } from './components/toolbar/ToolbarErrorBoundary'
 import { isToggleShortcut } from './shortcut'
 import { storageGet, storageSet } from './storage'
+import { TOOLBAR_STATE_EVENT, ToolbarState, followBarHeight, syncHandle } from './toolbar-handle'
 
 declare global {
   interface Window {
@@ -66,8 +67,16 @@ function mountToolbar(): void {
 
   let isCollapsed = storageGet('profiler-toolbar-collapsed') === 'true'
 
-  // Sync toggle arrow to match current state
-  toggleEl.dataset.collapsed = String(isCollapsed)
+  // The status of the page, for the dot of the collapsed tab: sent by the bar once it has the profile.
+  let state: ToolbarState | null = null
+  window.addEventListener(TOOLBAR_STATE_EVENT, ((e: CustomEvent<ToolbarState>) => {
+    state = e.detail
+    syncHandle(toggleEl, isCollapsed, state)
+  }) as EventListener, { signal })
+
+  // Sync the handle (label, aria-expanded, tab or handle) with the current state
+  syncHandle(toggleEl, isCollapsed, state)
+  followBarHeight(el, toggleEl, signal)
 
   // Fallback: if inline script didn't run (e.g. CSP blocked), hide toolbar now
   if (isCollapsed && !el.style.transform) {
@@ -84,7 +93,7 @@ function mountToolbar(): void {
     const next = !isCollapsed
     isCollapsed = next
     storageSet('profiler-toolbar-collapsed', String(next))
-    toggleEl.dataset.collapsed = String(next)
+    syncHandle(toggleEl, next, state)
 
     if (next) {
       el.style.transition = `transform ${ANIM_MS}ms cubic-bezier(0.4,0,0.2,1)`
