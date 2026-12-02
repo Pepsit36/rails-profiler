@@ -19,6 +19,10 @@ every commit of every tag interval is accounted for one way or the other.
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-02
+
+<!-- stamped -->
+
 ### Changed
 
 - **Toolbar:** the collapse button is now a handle: the right edge of the bar, 22 px wide and as high as the bar, with a panel icon in place of the arrow. It widens on hover and keyboard focus, shows a tooltip with `Alt+P`, and is a real button with `aria-label`, `aria-expanded` and `aria-keyshortcuts`. The cells of the bar keep room for it, so that nothing is covered. This changes the look of every bar, pins or not.
